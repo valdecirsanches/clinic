@@ -2,6 +2,15 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.7.0",
+      "data": "2026-12-01",
+      "itens": [
+        "Nova tela DMED (Administração › Financeiro): prepara a Declaração de Serviços Médicos e de Saúde da Receita Federal com os recibos e boletos pagos no ano.",
+        "Mostra quem pagou e quem foi atendido (titular e dependentes, responsável pelo menor) e lista as pendências de cadastro, como CPF faltando ou inválido.",
+        "Gera o arquivo para importar no programa PGD Dmed da Receita e uma planilha de conferência; junta as unidades com o mesmo CNPJ."
+      ]
+    },
+    {
       "versao": "2.6.4",
       "data": "2026-11-26",
       "itens": [

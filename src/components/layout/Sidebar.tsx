@@ -138,6 +138,7 @@ const GRUPOS_MENU: GrupoMenu[] = [
   secao: 'administracao',
   itens: [
   { id: 'cobrancas', label: 'Cobranças', icon: BanknoteIcon },
+  { id: 'dmed', label: 'DMED (Receita Federal)', icon: ReceiptIcon },
   { id: 'assinatura_gestao', label: 'Gestão de Assinaturas', icon: CreditCardIcon, onlySuper: true },
   { id: 'assinatura', label: 'Minha Assinatura', icon: ReceiptIcon },
   { id: 'planos', label: 'Planos do Sistema', icon: CreditCardIcon, onlySuper: true }]
@@ -336,7 +337,8 @@ export function Sidebar({
   'usuarios',
   'clinicas',
   'ponto',
-  'ponto_facial'];
+  'ponto_facial',
+  'dmed'];
 
   const adminSubItemsFiltrados = adminSubItems.filter((item) => {
     // super_admin sempre vê todos os itens admin

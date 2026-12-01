@@ -363,6 +363,9 @@ try {
   console.error('⚠️ Rota relatorios não encontrada:', err.message);
 }
 
+// DMED (Receita Federal): prévia e arquivo do PGD Dmed
+const dmedRoutes = require(path.join(SERVER_DIR, 'routes/dmed'));
+
 // ⭐ NOVO: Padrões de Relatórios (por profissional)
 let padroesRelatoriosRoutes;
 try {
@@ -837,6 +840,9 @@ if (padroesExamesRoutes) {
 // ⭐ NOVO: Prescrições (tabela separada por etapa)
 app.use('/api/prescricoes', prescricoesRoutes);
 console.log('   ✅ /api/prescricoes');
+
+app.use('/api/dmed', dmedRoutes);
+console.log('   ✅ /api/dmed');
 
 // ⭐ NOVO: Relatórios (tabela separada por etapa)
 if (relatoriosRoutes) {

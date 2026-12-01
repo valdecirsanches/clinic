@@ -60,6 +60,7 @@ import { Cid10Page } from './components/Cid10Page';
 import { AuditoriaPage } from './components/AuditoriaPage';
 import { SessoesAtivasPage } from './pages/SessoesAtivasPage';
 import { PontoPage } from './pages/PontoPage';
+import { DmedPage } from './pages/DmedPage';
 import { PontoFacialPage } from './pages/PontoFacialPage';
 import { ToastContainer } from './components/ToastContainer';
 import { DialogContainer } from './components/DialogContainer';
@@ -1993,6 +1994,8 @@ function MainApp() {
         return <PlanosSaudePage />;
       case 'cobrancas':
         return <CobrancasPage />;
+      case 'dmed':
+        return <DmedPage />;
       case 'assinatura':
         return <AssinaturaFinanceiroPage />;
       case 'mensagens':

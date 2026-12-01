@@ -26,6 +26,18 @@ No primeiro início com banco vazio, o servidor cria só o super administrador
 - API: `node src/server/start-server.js` com PM2/systemd, atrás de HTTPS.
 - Variáveis em `src/.env.example` (banco, autenticação, links assinados de arquivos).
 
+## DMED (Receita Federal)
+
+Administração › Financeiro › DMED (admin e super admin). `server/services/dmed.js` monta a
+declaração (leiaute do PGD Dmed: ADE Cofis 34/2024, mantido pelo ADE Cofis 27/2025) a partir
+dos recibos (`financeiro`, tipo `recibo`, status `pago`) e das parcelas pagas (`parcelas`) do
+ano, pela data de pagamento. Quem pagou: o titular (dependente com `titularId`), o responsável
+(`cpfResponsavel`) ou o próprio paciente. Beneficiário sem CPF vai com a data de nascimento.
+Recebimento sem CPF válido de quem pagou fica de fora e aparece como pendência. Entram todas
+as clínicas da operadora com a mesma raiz de CNPJ (a matriz declara por todas). Rotas:
+`GET /api/dmed/previa`, `POST /api/dmed/arquivo` (TXT ISO-8859-1, CRLF) e
+`POST /api/dmed/conferencia` (CSV). Testes: `src/tests/services/dmed.test.ts`.
+
 ## WhatsApp: WAHA (WEBJS ou GOWS) ou Evolution API
 
 Três opções por clínica (`whatsapp_config.servidorWhatsapp`):

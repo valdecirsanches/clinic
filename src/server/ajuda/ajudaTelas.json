@@ -906,6 +906,45 @@
       ]
     },
     {
+      "id": "dmed",
+      "grupo": "Financeiro",
+      "titulo": "DMED (Receita Federal)",
+      "resumo": "Gere a Declaração de Serviços Médicos e de Saúde com os valores recebidos de pacientes no ano.",
+      "passos": [
+        "Escolha o ano-calendário.",
+        "Corrija as pendências no cadastro dos pacientes e clique em Atualizar.",
+        "Confira quem pagou e quem foi atendido.",
+        "Preencha os dados da empresa e de quem preenche a declaração.",
+        "Clique em Baixar arquivo para o PGD Dmed e importe no programa da Receita."
+      ],
+      "dicas": [
+        "A DMED vence no último dia útil de fevereiro do ano seguinte.",
+        "Se a clínica emite recibo para boleto já pago, desmarque uma das origens para o valor não entrar duas vezes."
+      ],
+      "palavras": [
+        "dmed",
+        "receita federal",
+        "declaração",
+        "imposto de renda",
+        "recibo",
+        "fiscal"
+      ],
+      "tour": [
+        {
+          "alvo": "Ano-calendário",
+          "texto": "Escolha o ano da declaração."
+        },
+        {
+          "alvo": "O que entra na declaração",
+          "texto": "Escolha se entram recibos, boletos pagos ou os dois."
+        },
+        {
+          "alvo": "Baixar arquivo para o PGD Dmed",
+          "texto": "Gere o arquivo para importar no programa da Receita."
+        }
+      ]
+    },
+    {
       "id": "assinatura",
       "grupo": "Financeiro",
       "titulo": "Minha assinatura",

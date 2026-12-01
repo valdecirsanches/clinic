@@ -667,6 +667,11 @@ export const MENU_ITEMS_CONFIG = [
   categoria: 'financeiro'
 },
 {
+  id: 'dmed',
+  label: 'DMED (Receita Federal)',
+  categoria: 'financeiro'
+},
+{
   id: 'assinatura',
   label: 'Minha Assinatura',
   categoria: 'financeiro'
@@ -780,6 +785,7 @@ export const PERMISSOES_PADRAO: Record<TipoUsuario, MenuItemId[]> = {
   'convenios',
   'planos_saude',
   'cobrancas',
+  'dmed',
   'assinatura',
   'mensagens',
   'prontuarios',
@@ -810,6 +816,7 @@ export const PERMISSOES_PADRAO: Record<TipoUsuario, MenuItemId[]> = {
   'convenios',
   'planos_saude',
   'cobrancas',
+  'dmed',
   'assinatura',
   'mensagens',
   'prontuarios',
