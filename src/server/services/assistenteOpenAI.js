@@ -382,9 +382,9 @@ const ROTULO_SECAO = {
 // ==================== CHAT COM FERRAMENTAS (function calling) ====================
 // Uma volta do laço do agente (server/assistente/agente.js): devolve a
 // resposta crua da OpenAI, com `choices[0].message.tool_calls` e `usage`.
-async function chatComFerramentas({ messages, tools, tool_choice }) {
+async function chatComFerramentas({ messages, tools, tool_choice, tempoLimite = 30000 }) {
   if (!configurado()) throw new Error('OPENAI_API_KEY não está definida no server/.env.local.');
-  return comTempoLimite(30000, async (signal) => {
+  return comTempoLimite(tempoLimite, async (signal) => {
     const corpo = {
       model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
       temperature: 0,

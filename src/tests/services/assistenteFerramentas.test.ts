@@ -92,3 +92,37 @@ describe('abrir telas pedidas', () => {
     expect(r.dados.tela).toBe('dmed');
   });
 });
+
+describe('atalhos sem IA', () => {
+  const { atalhoDeNavegacao } = require('../../server/assistente/atalhos');
+  const admin = { id: 'a', tipo: 'admin' };
+  const recepcao = { id: 'r', tipo: 'atendente', permissoesMenu: JSON.stringify(['agenda', 'pacientes']) };
+  const tela = (t: string, u: any = admin) => atalhoDeNavegacao(t, u)?.resultado?.dados;
+
+  it('abre telas e seções pedidas de forma direta', () => {
+    expect(tela('abra a DMED')).toMatchObject({ tela: 'dmed' });
+    expect(tela('vai para o backup')).toMatchObject({ tela: 'backup' });
+    expect(tela('Abre a tela de pacientes')).toMatchObject({ tela: 'pacientes' });
+    expect(tela('abre as configurações do WhatsApp')).toMatchObject({ tela: 'configuracoes', secao: 'whatsapp' });
+    expect(atalhoDeNavegacao('abra novo paciente', admin).resultado.tipo).toBe('abrir_cadastro');
+  });
+
+  it('deixa para a IA o que tem dados ou não é navegação', () => {
+    for (const t of ['abre a agenda de amanhã', 'abra o prontuário da Ana', 'quanto recebemos este mês', 'abre a tela xyz']) {
+      expect(atalhoDeNavegacao(t, admin), t).toBeNull();
+    }
+  });
+
+  it('respeita o menu do perfil', () => {
+    expect(atalhoDeNavegacao('abra a DMED', recepcao)).toBeNull();
+    expect(tela('abre a agenda', recepcao)).toMatchObject({ tela: 'agenda' });
+  });
+
+  it('responder não chama a OpenAI no atalho', async () => {
+    let chamadas = 0;
+    const r = await assistente.responder({ usuario: { ...admin, clinicaId: 'x' }, texto: 'abra a DMED', historico: [], agora: { hoje: '2026-12-02', hora: '10:00' }, contexto: {}, ip: '', chamarModelo: async () => {chamadas++;return {};} });
+    expect(chamadas).toBe(0);
+    expect(r.tipo).toBe('navegar_tela');
+    expect(r.pedido.semIA).toBe(true);
+  });
+});

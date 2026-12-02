@@ -244,8 +244,11 @@ router.post('/mensagem', async (req, res) => {
     // Cobrança: 1 pedido atendido = 1 unidade, não importa quantas voltas o
     // laço deu (a transcrição faz parte do mesmo pedido).
     const acao = resultado.pedido && resultado.pedido.acao || 'conversa';
-    await assinatura.registrarUso(usuario.clinicaId, 'assistente_voz', 1, `${acao} · ${usuario.nome}`.slice(0, 120));
-    const tokens = _uso ? ` · ${_uso.prompt_tokens}+${_uso.completion_tokens} tokens, ${_uso.passos} passo(s)` : '';
+    // atalho sem IA (abrir tela) não é cobrado
+    if (!(resultado.pedido && resultado.pedido.semIA)) {
+      await assinatura.registrarUso(usuario.clinicaId, 'assistente_voz', 1, `${acao} · ${usuario.nome}`.slice(0, 120));
+    }
+    const tokens = _uso ? ` · ${_uso.prompt_tokens}+${_uso.completion_tokens} tokens, ${_uso.passos} passo(s)` : resultado.pedido && resultado.pedido.semIA ? ' · atalho, sem IA' : '';
     console.log(`🤖 [assistente] ${usuario.nome}: "${texto.slice(0, 120)}" → ${acao} (${resultado.tipo})${tokens}`);
     res.json(resultado);
   } catch (err) {

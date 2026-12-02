@@ -23,6 +23,25 @@ export class ErroAssistente extends Error {
   }
 }
 
+const TEMPO_MAX_MS = 90000;
+
+/** O pedido não teve resposta: descobre se o servidor está no ar para dizer o motivo certo. */
+async function explicarFalha(e: unknown): Promise<string> {
+  if (e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
+    return 'O assistente demorou demais para responder. Tente de novo em instantes.';
+  }
+  let noAr = false;
+  try {
+    const h = await fetch(`${API_BASE_URL}/api/health`, { signal: AbortSignal.timeout(6000) });
+    noAr = h.status < 500;
+  } catch {
+    noAr = false;
+  }
+  return noAr ?
+  'O servidor está no ar, mas este pedido ficou sem resposta (a conexão caiu no meio ou o backend reiniciou). Tente de novo; se continuar, reinicie o backend (pm2 reload all).' :
+  'Não consegui falar com o servidor do sistema. Verifique a internet e se o backend está no ar.';
+}
+
 async function postar<T>(caminho: string, ctx: Contexto, corpo: object): Promise<T> {
   let r: Response;
   try {
@@ -30,10 +49,11 @@ async function postar<T>(caminho: string, ctx: Contexto, corpo: object): Promise
     r = await fetch(`${API_BASE_URL}/api/assistente${caminho}`, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify({ ...ctx, ...agoraLocal(), ...corpo })
+      body: JSON.stringify({ ...ctx, ...agoraLocal(), ...corpo }),
+      signal: AbortSignal.timeout(TEMPO_MAX_MS)
     });
-  } catch {
-    throw new ErroAssistente('Sem resposta do servidor. Verifique a conexão.');
+  } catch (e) {
+    throw new ErroAssistente(await explicarFalha(e));
   }
   const d = await r.json().catch(() => null);
   if (r.status === 404 && !d) {

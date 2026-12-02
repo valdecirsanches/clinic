@@ -2,6 +2,15 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.3",
+      "data": "2026-12-02",
+      "itens": [
+        "Assistente: pedidos simples para abrir uma tela (\"abra a DMED\", \"abre novo paciente\", \"abre as configurações do WhatsApp\") são atendidos na hora, sem depender da OpenAI, e não contam como uso cobrado.",
+        "O assistente sempre responde em até 1 minuto, mesmo com a OpenAI lenta: antes o pedido podia ficar sem resposta e aparecer \"Sem resposta do servidor\".",
+        "Quando o pedido não chega ao servidor, o aviso agora diz o motivo: servidor fora do ar, conexão que caiu no meio ou demora da IA."
+      ]
+    },
+    {
       "versao": "2.8.2",
       "data": "2026-12-02",
       "itens": [

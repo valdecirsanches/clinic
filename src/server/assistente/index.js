@@ -22,6 +22,9 @@ require('./ferramentas/atendimentos'),
 require('./ferramentas/cadastros')];
 
 
+const { atalhoDeNavegacao } = require('./atalhos');
+const PRAZO_TOTAL_MS = 60000;
+
 const registro = criarRegistro();
 for (const lista of MODULOS) for (const f of lista) registro.registrar(f);
 
@@ -57,6 +60,18 @@ Regras:
  * Devolve { pedido, tipo, fala, dados } — o mesmo formato que a tela já usa.
  */
 async function responder({ usuario, texto, historico, agora, contexto, ip, chamarModelo = IA.chatComFerramentas }) {
+  // "abra a DMED", "abre novo paciente": resolve na hora, sem a OpenAI
+  const atalho = atalhoDeNavegacao(texto, usuario);
+  if (atalho) return { pedido: { acao: atalho.acao, ferramentas: [atalho.acao], semIA: true }, ...atalho.resultado };
+
+  // Prazo total do pedido: a resposta sai antes de qualquer proxy cortar a
+  // conexão (Cloudflare corta em 100 s e o navegador só veria "sem resposta").
+  const prazo = Date.now() + PRAZO_TOTAL_MS;
+  const modeloComPrazo = (args) => {
+    const restante = prazo - Date.now();
+    if (restante < 3000) throw new Error('A OpenAI está demorando demais para responder. Tente de novo em instantes.');
+    return chamarModelo({ ...args, tempoLimite: Math.min(30000, restante) });
+  };
   const profissionais = await A.listarProfissionais(usuario.clinicaId);
   const diaSemana = A.DIAS_SEMANA[new Date(`${agora.hoje}T12:00:00`).getDay()];
   const ferramentas = registro.disponiveis(usuario);
@@ -73,7 +88,7 @@ async function responder({ usuario, texto, historico, agora, contexto, ip, chama
     mensagens: montarMensagens(sistema, historico, texto),
     ferramentas,
     ctx: { clinicaId: usuario.clinicaId, profissionais, agora, usuario },
-    chamarModelo,
+    chamarModelo: modeloComPrazo,
     auditar: auditorDoPedido(usuario.clinicaId, usuario, ip),
     falaPadrao: acoes.AJUDA,
     maxPassos: 5
