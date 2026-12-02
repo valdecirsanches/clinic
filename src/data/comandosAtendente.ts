@@ -41,6 +41,19 @@ export const comandosAtendente: GrupoComandos[] = [
 
 },
 {
+  titulo: 'Perguntas sobre a clínica',
+  comandos: [
+  { frase: 'Quanto recebemos este mês?', resultado: 'Recebido, por forma de pagamento, vencido e a receber', direto: true },
+  { frase: 'Quem está com boleto atrasado?', resultado: 'Pacientes com parcela vencida, do maior valor ao menor', direto: true },
+  { frase: 'Quantas consultas e faltas tivemos no mês passado?', resultado: 'Totais por status, por profissional e por procedimento', direto: true },
+  { frase: 'Me fala da paciente Maria Silva', resultado: 'Idade, convênio, últimas e próximas consultas e o que está em aberto' },
+  { frase: 'Quais os aniversariantes da semana?', resultado: 'Nome e dia de cada um', direto: true },
+  { frase: 'Quanto custa a limpeza?', resultado: 'Valor e duração do procedimento', direto: true },
+  { frase: 'Atendemos o convênio Unimed?', resultado: 'Convênios, planos e empresas conveniadas ativos', direto: true },
+  { frase: 'Como emito a DMED?', resultado: 'Explica o passo a passo, pelo manual das telas', direto: true }]
+
+},
+{
   titulo: 'Ir para uma tela',
   comandos: [
   { frase: 'Abrir a fila de atendimento', resultado: 'Pacientes que chegaram', direto: true },

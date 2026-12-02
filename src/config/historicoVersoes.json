@@ -2,6 +2,16 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.0",
+      "data": "2026-12-02",
+      "itens": [
+        "O assistente agora pesquisa no sistema para responder: pacientes, financeiro (recebido, vencido, quem está devendo), números de atendimento e faltas, preços de procedimentos, convênios aceitos e dados da clínica.",
+        "Também explica como usar o sistema (\"como faço…\", \"onde fica…\") com base no manual das telas.",
+        "Cada perfil só consulta o que pode ver no menu; o financeiro fica para quem tem acesso a Cobranças, e as consultas ficam na auditoria.",
+        "Corrigido: a busca de paciente pelo nome no assistente falhava em bancos sem a coluna antiga de celular."
+      ]
+    },
+    {
       "versao": "2.7.0",
       "data": "2026-12-01",
       "itens": [

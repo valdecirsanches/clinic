@@ -271,8 +271,10 @@ async function buscarPacientes(clinicaId, nome) {
   if (!palavras.length) return [];
   const db = getClinicaDB(clinicaId);
   const [rows] = await db.execute(
-    `SELECT id, nome, dataNascimento, celular, telefone FROM pacientes
-     WHERE ${palavras.map(() => 'nome LIKE ?').join(' AND ')}
+    // SELECT *: a coluna "celular" só existe em bancos antigos (pedir por ela
+    // derrubava a busca nos novos). Paciente excluído não entra.
+    `SELECT * FROM pacientes
+     WHERE ${palavras.map(() => 'nome LIKE ?').join(' AND ')} AND (deletado IS NULL OR deletado = 0)
      ORDER BY nome LIMIT 6`,
     palavras.map((w) => `%${w}%`)
   );
@@ -447,5 +449,6 @@ module.exports = {
   normalizarData,
   normalizarHora,
   dataPorExtenso,
+  nomeComparavel,
   DIAS_SEMANA
 };

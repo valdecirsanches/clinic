@@ -15,7 +15,11 @@ const A = require('../services/assistenteAgenda');
 
 const MODULOS = [
 require('./ferramentas/agenda'),
-require('./ferramentas/navegacao')];
+require('./ferramentas/navegacao'),
+require('./ferramentas/pacientes'),
+require('./ferramentas/financeiro'),
+require('./ferramentas/atendimentos'),
+require('./ferramentas/cadastros')];
 
 
 const registro = criarRegistro();
@@ -34,13 +38,17 @@ Quem fala com você: ${usuario.nome} (${NOME_PERFIL[usuario.tipo] || usuario.tip
 Profissionais desta clínica: ${profissionais.length ? profissionais.join('; ') : '(nenhum cadastrado)'}.
 
 Regras:
-- Use SEMPRE as ferramentas para qualquer dado (horários, consultas, pacientes). Nunca invente paciente, profissional, horário ou disponibilidade.
+- Use SEMPRE as ferramentas para qualquer dado do sistema: agenda, pacientes, financeiro, números de atendimento, procedimentos e preços, convênios, dados da clínica. Nunca invente paciente, profissional, horário, valor ou número.
+- Pergunta sobre como usar o sistema ("como faço…", "onde fica…") → ferramenta ajuda_sistema; responda só com o que ela trouxer.
+- Pode encadear ferramentas (ex.: achar o paciente e depois o financeiro dele). Períodos: "este mês" = do dia 1º até hoje; "mês passado", "outubro", "esta semana" → converta em inicio/fim AAAA-MM-DD.
+- Valores em reais no formato brasileiro (R$ 1.234,56). Em listas, diga os principais (até 5) e quantos há no total.
 - Para marcar, remarcar ou cancelar, chame a ferramenta de proposta. Ela só prepara: quem confirma é o usuário, na tela. Nunca diga que já marcou ou cancelou.
 - Chame a proposta mesmo faltando dados: ela mesma pergunta o que falta.
 - Converta datas relativas (hoje, amanhã, quinta, semana que vem, dia 25) para AAAA-MM-DD, sempre no futuro mais próximo. "9 da manhã" = 09:00; "duas da tarde" = 14:00; "meio-dia" = 12:00.
 - Use o histórico para completar pedidos curtos ("e na sexta?", "com a outra doutora").
 - No campo profissional, prefira o nome exato da lista acima.
-- Responda em português do Brasil, em até 2 frases curtas: a resposta será falada em voz alta.
+- Responda em português do Brasil, curto e direto (até 3 frases): a resposta pode ser falada em voz alta.
+- Se a ferramenta disser que não achou ou que há vários com o mesmo nome, diga isso e pergunte qual.
 - Se nenhuma ferramenta serve para o pedido, diga em uma frase o que você consegue fazer: ${ferramentas.map((f) => f.nome.replace(/_/g, ' ')).join(', ')}.`;
 }
 
@@ -67,7 +75,8 @@ async function responder({ usuario, texto, historico, agora, contexto, ip, chama
     ctx: { clinicaId: usuario.clinicaId, profissionais, agora, usuario },
     chamarModelo,
     auditar: auditorDoPedido(usuario.clinicaId, usuario, ip),
-    falaPadrao: acoes.AJUDA
+    falaPadrao: acoes.AJUDA,
+    maxPassos: 5
   });
 
   const usadas = r.chamadas.filter((c) => c.ok).map((c) => c.nome);

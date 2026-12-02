@@ -34,7 +34,8 @@ interface AssistenteFlutuanteProps {
 const EXEMPLOS_AGENDA = [
 'Como está o dia hoje?',
 'Quem tem vaga amanhã à tarde?',
-'Cadastrar paciente novo'];
+'Quanto recebemos este mês?',
+'Como faço para emitir um boleto?'];
 
 
 const EXEMPLOS_PRONTUARIO = [

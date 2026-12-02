@@ -324,7 +324,7 @@ async function resumoDia(pedido, ctx) {
 }
 
 const AJUDA =
-'Posso abrir o cadastro ou o prontuário de um paciente, cadastrar paciente novo, marcar, remarcar e cancelar consultas, mostrar horários livres, o resumo do dia e abrir qualquer tela ou a agenda de um profissional. Toque em "Comandos" para ver tudo.';
+'Posso marcar, remarcar e cancelar consultas, mostrar horários livres e o resumo do dia, responder sobre pacientes, financeiro, números de atendimento, preços, convênios e endereço da clínica, explicar como usar o sistema e abrir qualquer tela. Toque em "Comandos" para ver exemplos.';
 
 
 module.exports = {
