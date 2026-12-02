@@ -2,6 +2,16 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.1",
+      "data": "2026-12-02",
+      "itens": [
+        "O assistente agora abre qualquer tela do menu que o seu perfil acessa: DMED, backup, ponto, operadoras, relatórios, sessões, configurações e todas as outras (\"abre a DMED\", \"vai para o backup\").",
+        "Nas Configurações, ele já abre e mostra a parte pedida: \"abre as configurações do WhatsApp\", \"configuração da impressora\", \"bancos\", \"mensagem de aniversário\" e outras.",
+        "Se a tela não existir ou o perfil não tiver acesso, o assistente avisa em vez de abrir.",
+        "Corrigido: o administrador da clínica recebia \"Acesso negado\" ao abrir a tela DMED."
+      ]
+    },
+    {
       "versao": "2.8.0",
       "data": "2026-12-02",
       "itens": [

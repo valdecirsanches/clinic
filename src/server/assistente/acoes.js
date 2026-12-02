@@ -302,7 +302,9 @@ function novoPaciente(pedido) {
 
 function abrirTela(pedido) {
   const rotulo = IA.ROTULO_TELA[pedido.tela] || pedido.tela;
-  return { tipo: 'navegar_tela', fala: `Abrindo ${rotulo}.`, dados: { tela: pedido.tela, rotulo } };
+  const secao = pedido.secao && IA.ROTULO_SECAO[pedido.secao] ? pedido.secao : null;
+  const fala = secao ? `Abrindo ${rotulo}, em ${IA.ROTULO_SECAO[secao]}.` : `Abrindo ${rotulo}.`;
+  return { tipo: 'navegar_tela', fala, dados: { tela: pedido.tela, rotulo, ...(secao ? { secao } : {}) } };
 }
 
 const NOME_STATUS = {

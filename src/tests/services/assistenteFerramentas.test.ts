@@ -54,3 +54,41 @@ describe('ajuda_sistema (manual das telas)', () => {
     expect(r.dados.topicos).toEqual([]);
   });
 });
+
+describe('abrir telas pedidas', () => {
+  const nav = require('../../server/assistente/ferramentas/navegacao');
+  const abrir = () => assistente.registro.obter('abrir_tela');
+  const enumTelas = (u: any) => abrir().parametros(u).properties.tela.enum;
+
+  it('admin pode abrir DMED, backup e configurações', () => {
+    const e = enumTelas({ id: 'a', tipo: 'admin', permissoesMenu: JSON.stringify(['agenda']) });
+    for (const t of ['dmed', 'backup', 'configuracoes', 'agenda']) expect(e, t).toContain(t);
+  });
+
+  it('recepção só vê as telas do seu menu', () => {
+    const e = enumTelas({ id: 'r', tipo: 'atendente', permissoesMenu: JSON.stringify(['agenda', 'pacientes']) });
+    expect(e).toContain('agenda');
+    expect(e).not.toContain('dmed');
+    expect(e).toContain('configuracoes'); // todo perfil acessa as configurações (como no menu)
+    expect(e).not.toContain('backup');
+  });
+
+  it('toda tela tem rótulo falado', () => {
+    const IA = require('../../server/services/assistenteOpenAI');
+    for (const t of Object.keys(nav.APELIDOS)) expect(IA.ROTULO_TELA[t], t).toBeTruthy();
+    for (const s of Object.keys(nav.SECOES_CONFIGURACOES)) expect(IA.ROTULO_SECAO[s], s).toBeTruthy();
+  });
+
+  it('abre as Configurações já na seção pedida', async () => {
+    const r = await abrir().executar({ tela: 'configuracoes', secao: 'whatsapp' }, ctx({ id: 'a', tipo: 'admin' }));
+    expect(r.tipo).toBe('navegar_tela');
+    expect(r.dados).toMatchObject({ tela: 'configuracoes', secao: 'whatsapp' });
+    expect(r.fala).toMatch(/^Abrindo .+, em .+\.$/);
+  });
+
+  it('ignora seção em outras telas', async () => {
+    const r = await abrir().executar({ tela: 'dmed', secao: 'whatsapp' }, ctx({ id: 'a', tipo: 'admin' }));
+    expect(r.dados.secao).toBeUndefined();
+    expect(r.dados.tela).toBe('dmed');
+  });
+});

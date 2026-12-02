@@ -364,7 +364,19 @@ const ROTULO_TELA = {
   convenios: 'Convênios', planos_saude: 'Planos de Saúde', empresas_conveniadas: 'Empresas conveniadas',
   procedimentos: 'Procedimentos', especialidades: 'Especialidades', medicamentos: 'Medicamentos',
   usuarios: 'Usuários', ponto: 'Ponto', auditoria: 'Auditoria', configuracoes: 'Configurações da Clínica',
-  assinatura: 'Minha Assinatura'
+  assinatura: 'Minha Assinatura', agenda_profissional: 'Minha Agenda', dmed: 'DMED (Receita Federal)',
+  ponto_facial: 'Kiosk Ponto Facial', backup: 'Backup', clinicas: 'Clínicas', memed_profissionais: 'Memed',
+  dossie: 'Dossiê de Configuração', importacao: 'Importação de dados', planos: 'Planos do Sistema', cid10: 'CID-10',
+  sessoes: 'Sessões Ativas', operadoras: 'Operadoras', configuracoes_globais: 'Configurações Globais',
+  assinatura_gestao: 'Gestão de Assinaturas', video_demo: 'Vídeo de Demonstração'
+};
+
+// Seções da tela Configurações (ids de sectionsExpanded em ConfiguracoesPage.tsx)
+const ROTULO_SECAO = {
+  whatsapp: 'Conexão WhatsApp', whatsappMeta: 'WhatsApp oficial (Meta)', sms: 'SMS', mensagens: 'Configurações de Mensagem',
+  menuAjuda: 'Menu de Ajuda WhatsApp', printserver: 'PrintServer / Impressora', biometria: 'Leitor Biométrico',
+  bancos: 'Configurações Bancárias', examesGratuitos: 'Exames de Rotina', avaliacao: 'Aba Avaliação no Prontuário',
+  aniversario: 'Felicitação de Aniversário', procedimentos: 'Procedimentos no Prontuário', migracoes: 'Migrações de Banco de Dados'
 };
 
 // ==================== CHAT COM FERRAMENTAS (function calling) ====================
@@ -397,4 +409,4 @@ async function chatComFerramentas({ messages, tools, tool_choice }) {
   });
 }
 
-module.exports = { configurado, transcrever, interpretar, interpretarProntuario, falar, chatComFerramentas, ROTULO_TELA };
+module.exports = { configurado, transcrever, interpretar, interpretarProntuario, falar, chatComFerramentas, ROTULO_TELA, ROTULO_SECAO };

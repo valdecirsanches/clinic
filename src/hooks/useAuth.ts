@@ -713,7 +713,9 @@ export function useAuth() {
     'ponto_facial',
     // ⭐ WhatsApp Oficial: o admin configura a própria clínica. Faltava aqui
     // e na lista padrão abaixo, e o admin via "Acesso Negado".
-    'whatsapp_meta'];
+    'whatsapp_meta',
+    // DMED (Receita Federal): declaração da clínica, feita pelo administrador.
+    'dmed'];
 
     if (
     (tipo === 'super_admin' || tipo === 'admin') &&

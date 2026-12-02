@@ -20,7 +20,7 @@ const PAGINAS_ESSENCIAIS = {
 // Páginas que o admin sempre acessa, mesmo com permissões customizadas antigas.
 const ADMIN_SEMPRE = [
 'assinatura', 'backup', 'especialidades', 'auditoria', 'usuarios', 'clinicas',
-'sessoes', 'ponto', 'ponto_facial', 'whatsapp_meta'];
+'sessoes', 'ponto', 'ponto_facial', 'whatsapp_meta', 'dmed'];
 
 
 // Padrão por tipo, quando o usuário não tem permissoesMenu.

@@ -5,6 +5,7 @@ import { useContextoProntuario } from './useContextoProntuario';
 import { entregarNaEtapa, lerContextoProntuario, NOME_CAMPO, NOME_ETAPA } from '../utils/ditadoProntuario';
 import { pedirAberturaPaciente } from '../utils/aberturaPaciente';
 import type { DitadoProntuario, EtapaAssistente, MensagemAssistente, ResumoDitado } from '../types/assistente';
+import { pedirSecao } from '../utils/abrirSecao';
 
 interface Opcoes {
   clinicaId: string;
@@ -146,6 +147,8 @@ export function useAssistente({ clinicaId, usuarioId, onNavigate, onAbrirProntua
           onNavigate('agenda', resultado.dados.data, resultado.dados.profissionalId || undefined);
         } else if (resultado.tipo === 'navegar_tela') {
           onNavigate(resultado.dados.tela);
+          // "abre as configurações do WhatsApp": a tela abre já na seção
+          if (resultado.dados.secao) pedirSecao(resultado.dados.tela, resultado.dados.secao);
         } else if (resultado.tipo === 'abrir_cadastro') {
           abrirCadastro(resultado.dados.pacienteId);
         } else if (resultado.tipo === 'abrir_prontuario') {

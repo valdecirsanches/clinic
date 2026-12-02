@@ -59,6 +59,8 @@ export const comandosAtendente: GrupoComandos[] = [
   { frase: 'Abrir a fila de atendimento', resultado: 'Pacientes que chegaram', direto: true },
   { frase: 'Abrir as mensagens do WhatsApp', resultado: 'Conversas com pacientes', direto: true },
   { frase: 'Abrir cobranças', resultado: 'Parcelas e pagamentos', direto: true },
-  { frase: 'Abrir convênios', resultado: 'Também: planos de saúde, procedimentos, ponto e outras', direto: true }]
+  { frase: 'Abrir as configurações do WhatsApp', resultado: 'Abre Configurações já na parte do WhatsApp', direto: true },
+  { frase: 'Abrir a DMED', resultado: 'Declaração da Receita (administradores)', direto: true },
+  { frase: 'Abrir convênios', resultado: 'Também: planos de saúde, procedimentos, ponto, backup e qualquer tela do seu menu', direto: true }]
 
 }];

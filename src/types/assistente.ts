@@ -82,7 +82,7 @@ export type ResultadoAssistente =
 } |
 {tipo: 'abrir_cadastro';fala: string;dados: {pacienteId: string | null;nome: string;};} |
 {tipo: 'abrir_prontuario';fala: string;dados: {pacienteId: string;nome: string;};} |
-{tipo: 'navegar_tela';fala: string;dados: {tela: string;rotulo: string;};} |
+{tipo: 'navegar_tela';fala: string;dados: {tela: string;rotulo: string;secao?: string;};} |
 {
   tipo: 'resumo_dia';
   fala: string;

@@ -9,6 +9,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { WhatsAppSessionManager } from '../components/WhatsAppSessionManager';
+import { useAbrirSecao } from '../utils/abrirSecao';
 import {
   WhatsAppServidorSelector,
   nomeDoServidorWhatsapp,
@@ -637,6 +638,21 @@ _Digite o número da opção desejada._`);
   replace('{duracao}', '30').
   replace('{clinica}', clinicaNome || 'Clínica Exemplo').
   replace('{ref}', 'CON-A1B2C3D4');
+  // Assistente: "abre as configurações do WhatsApp" → abre a seção e rola até ela
+  const [secaoParaRolar, setSecaoParaRolar] = useState<string | null>(null);
+  const abrirSecaoPedida = useCallback((secao: string) => {
+    setSectionsExpanded((prev) => secao in prev ? { ...prev, [secao]: true } : prev);
+    setSecaoParaRolar(secao);
+  }, []);
+  useAbrirSecao('configuracoes', abrirSecaoPedida);
+  useEffect(() => {
+    if (!secaoParaRolar || loading) return;
+    const t = setTimeout(() => {
+      document.querySelector(`[data-secao="${secaoParaRolar}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setSecaoParaRolar(null);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [secaoParaRolar, loading]);
   const toggleSection = (section: keyof typeof sectionsExpanded) => {
     setSectionsExpanded((prev) => ({
       ...prev,
@@ -704,6 +720,7 @@ _Digite o número da opção desejada._`);
         <div className="bg-gradient-to-r from-green-50 to-teal-50 rounded-xl p-1">
               <div className="bg-white rounded-lg">
                 <button
+              data-secao="whatsapp"
               onClick={() => toggleSection('whatsapp')}
               className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
               
@@ -803,7 +820,8 @@ _Digite o número da opção desejada._`);
           {podeConfigurar &&
         <Card>
               <button
-            onClick={() => toggleSection('whatsappMeta')}
+            data-secao="whatsappMeta"
+              onClick={() => toggleSection('whatsappMeta')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -861,7 +879,8 @@ _Digite o número da opção desejada._`);
           {podeConfigurar &&
         <Card>
               <button
-            onClick={() => toggleSection('sms')}
+            data-secao="sms"
+              onClick={() => toggleSection('sms')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -907,7 +926,8 @@ _Digite o número da opção desejada._`);
           {podeConfigurar &&
         <Card>
               <button
-            onClick={() => toggleSection('mensagens')}
+            data-secao="mensagens"
+              onClick={() => toggleSection('mensagens')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1052,7 +1072,8 @@ _Digite o número da opção desejada._`);
           {podeConfigurar &&
         <Card>
               <button
-            onClick={() => toggleSection('menuAjuda')}
+            data-secao="menuAjuda"
+              onClick={() => toggleSection('menuAjuda')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3" />
@@ -1358,7 +1379,8 @@ _Digite o número da opção desejada._`);
           {isAdmin &&
         <Card>
               <button
-            onClick={() => toggleSection('printserver')}
+            data-secao="printserver"
+              onClick={() => toggleSection('printserver')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1525,7 +1547,8 @@ _Digite o número da opção desejada._`);
           {isAdmin &&
         <Card>
               <button
-            onClick={() => toggleSection('biometria')}
+            data-secao="biometria"
+              onClick={() => toggleSection('biometria')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1693,7 +1716,8 @@ _Digite o número da opção desejada._`);
           {podeConfigurar &&
         <Card>
               <button
-            onClick={() => toggleSection('bancos')}
+            data-secao="bancos"
+              onClick={() => toggleSection('bancos')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1728,7 +1752,8 @@ _Digite o número da opção desejada._`);
           {podeConfigurar &&
         <Card>
               <button
-            onClick={() => toggleSection('examesGratuitos')}
+            data-secao="examesGratuitos"
+              onClick={() => toggleSection('examesGratuitos')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1764,7 +1789,8 @@ _Digite o número da opção desejada._`);
           {isAdmin &&
         <Card>
               <button
-            onClick={() => toggleSection('avaliacao')}
+            data-secao="avaliacao"
+              onClick={() => toggleSection('avaliacao')}
             className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1829,7 +1855,8 @@ _Digite o número da opção desejada._`);
           {isAdmin &&
         <Card>
               <button
-            onClick={() => toggleSection('aniversario')}
+            data-secao="aniversario"
+              onClick={() => toggleSection('aniversario')}
             className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -1968,7 +1995,8 @@ _Digite o número da opção desejada._`);
           {isAdmin &&
         <Card>
               <button
-            onClick={() => toggleSection('procedimentos')}
+            data-secao="procedimentos"
+              onClick={() => toggleSection('procedimentos')}
             className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
@@ -2088,7 +2116,8 @@ _Digite o número da opção desejada._`);
           {isAdmin &&
         <Card>
               <button
-            onClick={() => toggleSection('migracoes')}
+            data-secao="migracoes"
+              onClick={() => toggleSection('migracoes')}
             className="w-full px-6 py-4 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors">
             
                 <div className="flex items-center gap-3">
