@@ -40,6 +40,7 @@ import { NovidadesDaVersao } from './components/versao/NovidadesDaVersao';
 import { AvisoServidorReiniciando } from './components/AvisoServidorReiniciando';
 import './index.css';
 import { clearWhatsAppCache } from './utils/clearWhatsAppCache';
+import { instalarFocoAoCriarNovo } from './utils/focoNovo';
 // Expõe função de limpeza globalmente
 if (typeof window !== 'undefined') {
   ;
@@ -75,6 +76,8 @@ if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('easyclin-verificar-versao'));
   });
 }
+// "Novo…" em qualquer tela: o cursor já vai para o primeiro campo obrigatório
+instalarFocoAoCriarNovo();
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 // ⭐ FIX requisições duplicadas: o React.StrictMode monta cada componente DUAS
 // vezes em desenvolvimento (mount → unmount → mount), fazendo todo useEffect com

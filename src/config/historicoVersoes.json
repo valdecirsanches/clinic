@@ -2,6 +2,15 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.2",
+      "data": "2026-12-02",
+      "itens": [
+        "Ao clicar em \"Novo\" (ou \"Nova\", \"Adicionar\") em qualquer tela, o cursor já fica no primeiro campo obrigatório do formulário: é só começar a digitar.",
+        "Vale para pacientes, agenda, cobranças, cadastros, usuários, clínicas, prontuário e demais telas, inclusive formulários que demoram a carregar.",
+        "Se você já começou a digitar em outro lugar, o cursor não é puxado."
+      ]
+    },
+    {
       "versao": "2.8.1",
       "data": "2026-12-02",
       "itens": [
