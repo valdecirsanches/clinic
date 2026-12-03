@@ -155,7 +155,7 @@ async function transcrever(buffer, mime = 'audio/webm', { idioma = 'pt' } = {}) 
   form.append('tag_audio_events', 'false');
 
   const controle = new AbortController();
-  const timer = setTimeout(() => controle.abort(), 45000);
+  const timer = setTimeout(() => controle.abort(), 20000);
   try {
     const r = await fetch(`${API}/speech-to-text`, {
       method: 'POST',
@@ -183,7 +183,23 @@ async function transcrever(buffer, mime = 'audio/webm', { idioma = 'pt' } = {}) 
   }
 }
 
+/** Diagnóstico: o servidor alcança a ElevenLabs e a chave é aceita? */
+async function testar(ms = 8000) {
+  const inicio = Date.now();
+  const controle = new AbortController();
+  const timer = setTimeout(() => controle.abort(), ms);
+  try {
+    const r = await fetch(`${API}/user`, { headers: { 'xi-api-key': chave() }, signal: controle.signal });
+    return { ok: r.ok, status: r.status, ms: Date.now() - inicio, erro: r.ok ? null : r.status === 401 ? 'chave recusada' : `HTTP ${r.status}` };
+  } catch (err) {
+    return { ok: false, ms: Date.now() - inicio, erro: err.name === 'AbortError' ? `sem resposta em ${ms / 1000} s` : err.message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 module.exports = {
+  testar,
   chave,
   modelo,
   configurado,

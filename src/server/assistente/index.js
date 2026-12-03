@@ -24,7 +24,9 @@ require('./ferramentas/cadastros')];
 
 const { atalhoDeNavegacao, nomeDaPesquisa } = require('./atalhos');
 const { podeAcessarPagina } = require('./permissoes');
-const PRAZO_TOTAL_MS = 60000;
+// Abaixo do tempo dos proxies (nginx corta em 60 s por padrão, Cloudflare em
+// 100 s): o servidor sempre responde com uma mensagem, nunca fica mudo.
+const PRAZO_TOTAL_MS = 30000;
 
 const registro = criarRegistro();
 for (const lista of MODULOS) for (const f of lista) registro.registrar(f);
@@ -71,7 +73,7 @@ async function responder({ usuario, texto, historico, agora, contexto, ip, chama
   const modeloComPrazo = (args) => {
     const restante = prazo - Date.now();
     if (restante < 3000) throw new Error('A OpenAI está demorando demais para responder. Tente de novo em instantes.');
-    return chamarModelo({ ...args, tempoLimite: Math.min(30000, restante) });
+    return chamarModelo({ ...args, tempoLimite: Math.min(20000, restante) });
   };
   const profissionais = await A.listarProfissionais(usuario.clinicaId);
 

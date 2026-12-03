@@ -24,6 +24,9 @@ const assistente = require('../assistente');
 const { podeAcessarPagina } = require('../assistente/permissoes');
 const auditoria = require('../assistente/auditoria');
 
+const elevenLabs = require('../services/elevenLabs');
+const { VERSAO: VERSAO_SERVIDOR } = require('../services/webhookRegistro');
+
 const router = express.Router();
 
 // As telas enviam POST como text/plain (evita o preflight que o proxy não
@@ -31,6 +34,8 @@ const router = express.Router();
 router.use((req, res, next) => {
   const tipo = String(req.headers['content-type'] || '');
   if (!tipo.includes('text/plain') || req.body && Object.keys(req.body).length) return next();
+  // corpo já lido por outro middleware: não espera um 'end' que nunca vem
+  if (req.readableEnded || req.complete && !req.readableLength) return next();
   let bruto = '';
   req.setEncoding('utf8');
   req.on('data', (parte) => {
@@ -146,8 +151,20 @@ router.get('/ativacao', async (req, res) => {
     alteradoEm: config.alteradoEm || null,
     configurado: IA.configurado(),
     voz: VOZ.provedor(),
+    versaoServidor: VERSAO_SERVIDOR,
     ...preco
   });
+});
+
+// GET /api/assistente/diagnostico — quando um pedido fica sem resposta, a
+// tela pergunta aqui o motivo: versão do backend e se ele alcança a OpenAI e
+// a ElevenLabs (com o tempo de cada uma).
+router.get('/diagnostico', async (req, res) => {
+  const [openai, elevenlabs] = await Promise.all([
+  IA.configurado() ? IA.testar() : null,
+  elevenLabs.configurado() ? elevenLabs.testar() : null]
+  );
+  res.json({ versaoServidor: VERSAO_SERVIDOR, voz: VOZ.provedor(), openai, elevenlabs });
 });
 
 // POST /api/assistente/ativacao { clinicaId, usuarioId, ativo } — só administrador

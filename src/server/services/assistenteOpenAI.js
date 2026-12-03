@@ -96,7 +96,7 @@ async function transcrever(audioBase64, mime, contexto = 'agenda') {
   form.append('language', 'pt');
   form.append('prompt', PROMPT_TRANSCRICAO[contexto] || PROMPT_TRANSCRICAO.agenda);
 
-  return comTempoLimite(45000, async (signal) => {
+  return comTempoLimite(20000, async (signal) => {
     const r = await fetchFn(`${OPENAI_URL}/audio/transcriptions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${chave()}`, ...form.getHeaders() },
@@ -410,4 +410,15 @@ async function chatComFerramentas({ messages, tools, tool_choice, tempoLimite = 
   });
 }
 
-module.exports = { configurado, transcrever, interpretar, interpretarProntuario, falar, chatComFerramentas, ROTULO_TELA, ROTULO_SECAO };
+/** Diagnóstico: o servidor alcança a OpenAI e a chave é aceita? */
+async function testar(ms = 8000) {
+  const inicio = Date.now();
+  try {
+    const r = await comTempoLimite(ms, (signal) => fetchFn(`${OPENAI_URL}/models`, { headers: { Authorization: `Bearer ${chave()}` }, signal }));
+    return { ok: r.ok, status: r.status, ms: Date.now() - inicio, erro: r.ok ? null : r.status === 401 ? 'chave recusada (OPENAI_API_KEY)' : `HTTP ${r.status}` };
+  } catch (err) {
+    return { ok: false, ms: Date.now() - inicio, erro: /demorou/.test(err.message) ? `sem resposta em ${ms / 1000} s` : err.message };
+  }
+}
+
+module.exports = { testar, configurado, transcrever, interpretar, interpretarProntuario, falar, chatComFerramentas, ROTULO_TELA, ROTULO_SECAO };
