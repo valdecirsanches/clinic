@@ -2,6 +2,15 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.6",
+      "data": "2026-12-03",
+      "itens": [
+        "Pesquisa de paciente por voz igual à do Inno: usa o reconhecimento de voz do próprio navegador (Chrome ou Edge), sem OpenAI e sem ElevenLabs. Não passa pelo servidor e não tem custo.",
+        "O microfone aparece em todas as clínicas, mesmo sem o assistente ativo. Enquanto você fala, o texto aparece embaixo do campo.",
+        "No Firefox ou no Brave, que não reconhecem voz, o aviso explica como fazer: usar o Chrome/Edge ou apertar Windows + H."
+      ]
+    },
+    {
       "versao": "2.8.5",
       "data": "2026-12-03",
       "itens": [

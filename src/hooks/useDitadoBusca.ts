@@ -1,158 +1,120 @@
 /**
- * Ditado curto para campos de busca ("Maria da Silva"): grava, para sozinho
- * quando a pessoa termina de falar e devolve o texto transcrito pelo mesmo
- * serviço de voz do assistente (só existe com o assistente ativo na clínica).
+ * Ditado curto para campos de busca ("Maria da Silva"), igual ao Inno: usa o
+ * reconhecimento de voz do próprio navegador (Chrome/Edge), em pt-BR. Não
+ * passa pelo servidor nem usa OpenAI/ElevenLabs: funciona em qualquer
+ * clínica, com ou sem o assistente, e não tem custo.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API_BASE_URL } from '../config/api';
-import { assistenteApi } from '../utils/assistenteApi';
 import { limparTextoBusca } from '../utils/textoBusca';
 
 export { limparTextoBusca };
 
-export type EstadoDitado = 'parado' | 'ouvindo' | 'entendendo';
+export type EstadoDitado = 'parado' | 'ouvindo';
 
-const MAX_MS = 8000;
-const SILENCIO_FIM_MS = 1200; // depois de falar, 1,2 s calado = terminou
-const SILENCIO_INICIO_MS = 4000; // não falou nada: desiste
-const LIMIAR = 0.02;
+const OUTRO_NAVEGADOR = 'Para pesquisar por voz, abra o sistema no Google Chrome ou no Microsoft Edge. ' +
+'Em qualquer navegador no Windows: clique na busca e aperte Windows + H.';
 
-function lerSessao(): {clinicaId: string;usuarioId: string;} | null {
-  try {
-    const s = JSON.parse(localStorage.getItem('sessao') || 'null');
-    const clinicaId = s?.clinicaAtual?.id;
-    const usuarioId = s?.usuario?.id;
-    return clinicaId && usuarioId ? { clinicaId, usuarioId } : null;
-  } catch {
-    return null;
-  }
+function classeReconhecimento(): any {
+  if (typeof window === 'undefined') return null;
+  const w = window as any;
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-// Uma consulta de ativação por clínica, compartilhada por todos os botões.
-const cache = new Map<string, {em: number;p: Promise<boolean>;}>();
-if (typeof window !== 'undefined') window.addEventListener('assistente-ativacao', () => cache.clear());
+let ehBrave = false;
+try {
+  (navigator as any).brave?.isBrave?.().then((b: boolean) => {ehBrave = !!b;});
+} catch {
 
-function vozDisponivel(clinicaId: string): Promise<boolean> {
-  const c = cache.get(clinicaId);
-  if (c && Date.now() - c.em < 5 * 60000) return c.p;
-  const p = fetch(`${API_BASE_URL}/api/assistente/ativacao?clinicaId=${encodeURIComponent(clinicaId)}`).
-  then((r) => r.ok ? r.json() : null).
-  then((d) => Boolean(d?.ativo && d?.voz)).
-  catch(() => false);
-  cache.set(clinicaId, { em: Date.now(), p });
-  return p;
+  // não é o Brave
 }
 
-
-function escolherMime(): string {
-  if (typeof MediaRecorder === 'undefined') return '';
-  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
-}
-
-function paraBase64(blob: Blob): Promise<string> {
-  return new Promise((ok, falha) => {
-    const l = new FileReader();
-    l.onload = () => ok(String(l.result).split(',')[1] || '');
-    l.onerror = () => falha(l.error);
-    l.readAsDataURL(blob);
-  });
-}
-
-export function useDitadoBusca(onTexto: (texto: string) => void, onErro?: (msg: string) => void) {
-  const [disponivel, setDisponivel] = useState(false);
+export function useDitadoBusca(
+onTexto: (texto: string) => void,
+onAviso?: (msg: string | null) => void)
+{
   const [estado, setEstado] = useState<EstadoDitado>('parado');
-  const parar = useRef<() => void>(() => {});
+  const rec = useRef<any>(null);
+  const ouviu = useRef(false);
   const onTextoRef = useRef(onTexto);
   onTextoRef.current = onTexto;
-  const onErroRef = useRef(onErro);
-  onErroRef.current = onErro;
+  const avisoRef = useRef(onAviso);
+  avisoRef.current = onAviso;
+  const avisar = (m: string | null) => avisoRef.current?.(m);
 
-  useEffect(() => {
-    let vivo = true;
-    const s = lerSessao();
-    const suporta = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
-    if (!s || !suporta) return;
-    vozDisponivel(s.clinicaId).then((ok) => vivo && setDisponivel(ok));
-    return () => {vivo = false;parar.current();};
-  }, []);
-
-  const erro = (msg: string) => onErroRef.current ? onErroRef.current(msg) : console.warn('🎤', msg);
-
-  const alternar = useCallback(async () => {
-    if (estado === 'ouvindo') {parar.current();return;}
-    if (estado !== 'parado') return;
-    const s = lerSessao();
-    if (!s) return;
-    let stream: MediaStream;
+  const parar = useCallback(() => {
+    const r = rec.current;
+    rec.current = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch (e: any) {
-      erro(e?.name === 'NotAllowedError' ?
-      'O microfone está bloqueado. Clique no cadeado da barra de endereço e permita o microfone.' :
-      'Nenhum microfone encontrado neste computador.');
-      return;
-    }
-    const mime = escolherMime();
-    const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    const pedacos: Blob[] = [];
-    rec.ondataavailable = (ev) => ev.data.size && pedacos.push(ev.data);
-
-    // Detecta o fim da fala pelo volume do microfone
-    let audio: AudioContext | null = null;
-    let laco = 0;
-    try {
-      audio = new AudioContext();
-      const analisador = audio.createAnalyser();
-      analisador.fftSize = 1024;
-      audio.createMediaStreamSource(stream).connect(analisador);
-      const amostras = new Float32Array(analisador.fftSize);
-      const inicio = Date.now();
-      let falou = false;
-      let ultimaVoz = Date.now();
-      const medir = () => {
-        analisador.getFloatTimeDomainData(amostras);
-        let soma = 0;
-        for (const v of amostras) soma += v * v;
-        const agora = Date.now();
-        if (Math.sqrt(soma / amostras.length) > LIMIAR) {falou = true;ultimaVoz = agora;}
-        if (falou && agora - ultimaVoz > SILENCIO_FIM_MS || !falou && agora - inicio > SILENCIO_INICIO_MS) {parar.current();return;}
-        laco = requestAnimationFrame(medir);
-      };
-      laco = requestAnimationFrame(medir);
+      r?.abort();
     } catch {
 
-      // sem AudioContext: para pelo tempo máximo ou no clique
+      // já parou
     }
-    const limite = window.setTimeout(() => parar.current(), MAX_MS);
-    parar.current = () => {
-      cancelAnimationFrame(laco);
-      clearTimeout(limite);
-      if (rec.state !== 'inactive') rec.stop();
-    };
+    setEstado('parado');
+  }, []);
 
-    rec.onstop = async () => {
-      parar.current = () => {};
-      stream.getTracks().forEach((t) => t.stop());
-      audio?.close().catch(() => {});
-      const tipo = rec.mimeType || mime || 'audio/webm';
-      const blob = new Blob(pedacos, { type: tipo });
-      if (blob.size < 2000) {setEstado('parado');return;}
-      setEstado('entendendo');
-      try {
-        const { texto } = await assistenteApi.transcrever(s, await paraBase64(blob), tipo, 'busca');
-        const limpo = limparTextoBusca(texto);
-        if (limpo) onTextoRef.current(limpo);else
-        erro('Não entendi o nome. Tente de novo, mais perto do microfone.');
-      } catch (e: any) {
-        erro(e?.message || 'Não consegui entender o áudio.');
-      } finally {
-        setEstado('parado');
+  useEffect(() => () => parar(), [parar]);
+
+  const alternar = useCallback(() => {
+    if (rec.current) {parar();avisar(null);return;}
+    const Reconhecimento = classeReconhecimento();
+    if (!Reconhecimento || ehBrave) {
+      avisar((ehBrave ?
+      'O Brave não transforma fala em texto. ' :
+      'Este navegador não tem reconhecimento de voz. ') + OUTRO_NAVEGADOR);
+      return;
+    }
+    const r = new Reconhecimento();
+    r.lang = 'pt-BR';
+    r.continuous = false;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    ouviu.current = false;
+
+    r.onresult = (ev: any) => {
+      let texto = '';
+      let final = false;
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        texto += ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) final = true;
+      }
+      const limpo = limparTextoBusca(texto);
+      if (!limpo) return;
+      ouviu.current = true;
+      avisar(`🎙 ${limpo}`);
+      if (final) {
+        onTextoRef.current(limpo);
+        setTimeout(() => avisar(null), 1200);
       }
     };
-    rec.start();
-    setEstado('ouvindo');
+    r.onerror = (ev: any) => {
+      const erro = ev?.error;
+      if (erro === 'no-speech' || erro === 'aborted') return;
+      parar();
+      if (erro === 'not-allowed' || erro === 'service-not-allowed') {
+        avisar('O microfone está bloqueado para este site. Clique no cadeado ao lado do endereço, em "Microfone", e escolha "Permitir".');
+      } else if (erro === 'network') {
+        avisar('O navegador não conseguiu falar com o serviço de reconhecimento de voz. ' + OUTRO_NAVEGADOR);
+      } else if (erro === 'audio-capture') {
+        avisar('Microfone não encontrado. Confira se ele está ligado e escolhido no computador.');
+      }
+    };
+    r.onend = () => {
+      if (rec.current !== r) return; // parado pelo clique ou por erro
+      rec.current = null;
+      setEstado('parado');
+      if (!ouviu.current) avisar('Não ouvi nada. Clique no microfone e fale o nome do paciente.');
+    };
+    try {
+      r.start();
+      rec.current = r;
+      setEstado('ouvindo');
+      avisar('🎙 Fale o nome, o CPF ou o telefone do paciente…');
+    } catch {
+      parar();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estado]);
+  }, [parar]);
 
-  return { disponivel, estado, alternar };
+  return { disponivel: true, estado, alternar };
 }
