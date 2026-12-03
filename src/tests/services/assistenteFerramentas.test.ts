@@ -126,3 +126,28 @@ describe('atalhos sem IA', () => {
     expect(r.pedido.semIA).toBe(true);
   });
 });
+
+describe('pesquisar paciente por voz', () => {
+  const { nomeDaPesquisa } = require('../../server/assistente/atalhos');
+
+  it('tira o nome da frase falada, com a grafia original', () => {
+    expect(nomeDaPesquisa('pesquisar paciente Maria da Silva')).toBe('Maria da Silva');
+    expect(nomeDaPesquisa('Procura a paciente Ana Paula.')).toBe('Ana Paula');
+    expect(nomeDaPesquisa('busca o cadastro do José Carlos')).toBe('José Carlos');
+    expect(nomeDaPesquisa('pesquisar o paciente chamado João Pedro')).toBe('João Pedro');
+  });
+
+  it('frases com outros critérios ficam para a IA', () => {
+    for (const t of ['pesquisa pacientes que faltaram ontem', 'buscar paciente', 'achar paciente com consulta amanhã', 'quanto recebemos']) {
+      expect(nomeDaPesquisa(t), t).toBeNull();
+    }
+  });
+
+  it('o ditado da busca limpa o que não é nome', async () => {
+    const { limparTextoBusca } = await import('../../utils/textoBusca');
+    expect(limparTextoBusca('Maria da Silva.')).toBe('Maria da Silva');
+    expect(limparTextoBusca('Pesquisar paciente João Pedro')).toBe('João Pedro');
+    expect(limparTextoBusca('123.456.789-00')).toBe('12345678900');
+    expect(limparTextoBusca('(85) 99999-1234')).toBe('85999991234');
+  });
+});

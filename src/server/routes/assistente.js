@@ -171,7 +171,7 @@ router.post('/transcrever', async (req, res) => {
   const usuario = await exigirUsuario(req, res, { precisa: 'voz' });
   if (!usuario) return;
   try {
-    const texto = await VOZ.transcrever(req.body.audioBase64, req.body.mime, req.body.contexto === 'prontuario' ? 'prontuario' : 'agenda');
+    const texto = await VOZ.transcrever(req.body.audioBase64, req.body.mime, ['prontuario', 'busca'].includes(req.body.contexto) ? req.body.contexto : 'agenda');
     res.json({ texto });
   } catch (err) {
     res.status(502).json({ error: err.message });

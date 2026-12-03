@@ -279,6 +279,14 @@ async function abrirPaciente(pedido, ctx, destino) {
   if (!lista.length) {
     return conversa(`Não encontrei paciente com o nome "${pedido.paciente}". Se for paciente novo, diga "cadastrar paciente novo".`);
   }
+  // "pesquisar paciente": mostra o cartão com as ações, sem abrir sozinho
+  if (destino === 'lista') {
+    return {
+      tipo: 'pacientes',
+      fala: lista.length === 1 ? `Encontrei ${lista[0].nome}.` : `Encontrei ${lista.length} pacientes com esse nome. Escolha um.`,
+      dados: { pacientes: lista, abrir: null }
+    };
+  }
   if (lista.length === 1) {
     const p = lista[0];
     return destino === 'prontuario' ?

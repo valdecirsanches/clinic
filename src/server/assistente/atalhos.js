@@ -84,4 +84,25 @@ function atalhoDeNavegacao(texto, usuario) {
   return { acao: 'abrir_tela', resultado: acoes.abrirTela({ tela }) };
 }
 
-module.exports = { atalhoDeNavegacao, norm };
+// "pesquisar paciente Maria da Silva", "procura a paciente Ana", "busca o
+// cadastro do João": só o nome. Frase com outros critérios ("que faltaram
+// ontem", "com consulta amanhã") segue para a IA.
+const PESQUISA = /^(?:por favor )?(?:me )?(?:pesquis|procur|busc|localiz|ach|encontr)(?:a|ar|e)(?: (?:o|a|os|as|pel[oa]s?|um|uma))? (?:(?:paciente|pacientes|cadastro d[oa]|ficha d[oa])) (.+)$/;
+const NAO_E_NOME = /\b(?:que|com|sem|quem|qual|quais|hoje|ontem|amanha|semana|mes|faltou|faltaram|aniversari\w*|devendo|deve|consulta\w*|agendad\w*|atendid\w*|marcad\w*|cadastrad\w*|novo|nova|novos|todos|todas)\b/;
+
+/** Nome a pesquisar, ou null. O texto original preserva acentos e maiúsculas. */
+function nomeDaPesquisa(texto) {
+  const t = norm(texto);
+  if (!t || t.length > 90) return null;
+  const m = PESQUISA.exec(t);
+  if (!m) return null;
+  const nome = m[1].replace(FIM, '').replace(/^(?:chamad[oa]|de nome) /, '').trim();
+  if (!nome || nome.split(' ').length > 6 || NAO_E_NOME.test(nome)) return null;
+  // devolve o trecho com a grafia que a pessoa usou ("José", não "jose")
+  const original = String(texto).replace(/[.!?…]+$/, '').trim();
+  const palavras = original.split(/\s+/);
+  const n = nome.split(' ').length;
+  return palavras.slice(-n).join(' ').replace(/^["“]|["”]$/g, '') || nome;
+}
+
+module.exports = { atalhoDeNavegacao, nomeDaPesquisa, norm };

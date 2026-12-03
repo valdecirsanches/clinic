@@ -1,3 +1,4 @@
+import { BotaoVozBusca } from '../components/BotaoVozBusca';
 import React, { useCallback, useEffect, useMemo, useState, useRef, Component } from 'react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -1155,8 +1156,8 @@ export function MensagensPage() {
           <div className="flex items-center gap-3 mb-2">
             <div className="relative flex-1 max-w-md">
               <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input type="text" placeholder="Buscar por paciente ou conteúdo..." value={searchHistorico} onChange={(e) => setSearchHistorico(e.target.value)} className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500" />
-            
+              <input type="text" placeholder="Buscar por paciente ou conteúdo..." value={searchHistorico} onChange={(e) => setSearchHistorico(e.target.value)} className="w-full pl-9 pr-16 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500" />
+              <BotaoVozBusca className="absolute right-8 top-1/2 -translate-y-1/2" />
               {searchHistorico && <button onClick={() => setSearchHistorico('')} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
               
                   <XIcon className="w-4 h-4" />
@@ -1278,8 +1279,8 @@ export function MensagensPage() {
               <div className="p-2 border-b border-gray-200 bg-gray-50">
                 <div className="relative">
                   <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                  <input type="text" placeholder="Buscar paciente..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500" />
-                
+                  <input type="text" placeholder="Buscar paciente..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-9 pr-16 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500" />
+                  <BotaoVozBusca className="absolute right-8 top-1/2 -translate-y-1/2" />
                   {searchTerm && <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   
                       <XIcon className="w-4 h-4" />

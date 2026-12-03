@@ -1,3 +1,4 @@
+import { BotaoVozBusca } from '../components/BotaoVozBusca';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useBoletos } from '../hooks/useBoletos';
@@ -663,7 +664,8 @@ Obrigado!`;
             <div className="flex flex-col md:flex-row gap-4 items-center">
               <div className="relative flex-1 w-full">
                 <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                <Input placeholder="Buscar por paciente ou valor..." className="pl-10 w-full" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                <Input placeholder="Buscar por paciente ou valor..." className="pl-10 pr-11 w-full" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                <BotaoVozBusca />
                 
               </div>
               <div className="flex items-center gap-2 w-full md:w-auto">

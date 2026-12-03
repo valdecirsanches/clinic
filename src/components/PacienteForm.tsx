@@ -1,3 +1,4 @@
+import { BotaoVozBusca } from './BotaoVozBusca';
 import React, {
   useCallback,
   useEffect,
@@ -4809,12 +4810,13 @@ export function PacienteForm({
                   if (buscaTitularTermo) buscarTitular(buscaTitularTermo);
                 }}
                 placeholder="Buscar titular por nome, CPF ou telefone..."
-                className="w-full pl-9 pr-3 py-2.5 text-sm border-2 border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 bg-white placeholder-gray-400 transition-all" />
+                className="w-full pl-9 pr-16 py-2.5 text-sm border-2 border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 bg-white placeholder-gray-400 transition-all" />
               
 
                     {buscandoTitular &&
-              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-500 animate-spin" />
+              <Loader2 className="absolute right-11 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-500 animate-spin" />
               }
+                    <BotaoVozBusca />
                   </div>
 
                   {/* Dropdown de resultados */}

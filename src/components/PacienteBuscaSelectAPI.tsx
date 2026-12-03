@@ -1,3 +1,4 @@
+import { BotaoVozBusca } from './BotaoVozBusca';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { Input } from './ui/Input';
 import { SearchIcon, UserIcon, Loader2 } from 'lucide-react';
@@ -201,8 +202,8 @@ export function PacienteBuscaSelectAPI({
           // ⭐ CORREÇÃO: Seleciona todo o texto ao focar
           e.target.select();
           setIsOpen(true);
-        }} placeholder={placeholder} autoComplete="off" className="w-full pl-11 pr-4 py-3 text-base border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all" />
-          
+        }} placeholder={placeholder} autoComplete="off" className="w-full pl-11 pr-12 py-3 text-base border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all" />
+            <BotaoVozBusca />
           </div>
 
           {isOpen && <div className="absolute z-50 w-full mt-2 bg-white border-2 border-teal-300 rounded-lg shadow-2xl max-h-96 overflow-y-auto">

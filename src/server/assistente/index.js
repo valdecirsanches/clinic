@@ -22,7 +22,8 @@ require('./ferramentas/atendimentos'),
 require('./ferramentas/cadastros')];
 
 
-const { atalhoDeNavegacao } = require('./atalhos');
+const { atalhoDeNavegacao, nomeDaPesquisa } = require('./atalhos');
+const { podeAcessarPagina } = require('./permissoes');
 const PRAZO_TOTAL_MS = 60000;
 
 const registro = criarRegistro();
@@ -73,6 +74,14 @@ async function responder({ usuario, texto, historico, agora, contexto, ip, chama
     return chamarModelo({ ...args, tempoLimite: Math.min(30000, restante) });
   };
   const profissionais = await A.listarProfissionais(usuario.clinicaId);
+
+  // "pesquisar paciente Maria": busca direta, sem a OpenAI
+  const nomePesquisa = nomeDaPesquisa(texto);
+  if (nomePesquisa && podeAcessarPagina(usuario, 'pacientes')) {
+    const r = await acoes.abrirPaciente({ paciente: nomePesquisa }, { clinicaId: usuario.clinicaId, profissionais, agora, usuario }, 'lista');
+    return { pedido: { acao: 'buscar_pacientes', ferramentas: ['buscar_pacientes'], semIA: true }, ...r };
+  }
+
   const diaSemana = A.DIAS_SEMANA[new Date(`${agora.hoje}T12:00:00`).getDay()];
   const ferramentas = registro.disponiveis(usuario);
   const sistema = promptSistema({

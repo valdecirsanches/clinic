@@ -1,3 +1,4 @@
+import { BotaoVozBusca } from './BotaoVozBusca';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Input } from './ui/Input';
 import { SearchIcon, UserIcon } from 'lucide-react';
@@ -97,7 +98,8 @@ export function PacienteBuscaSelect({
             Trocar
           </button>
         </div> : <div className="relative">
-          <Input value={searchTerm} onChange={handleSearchChange} onFocus={() => setIsOpen(true)} placeholder={placeholder} icon={<SearchIcon className="w-4 h-4" />} autoComplete="off" />
+          <Input value={searchTerm} onChange={handleSearchChange} onFocus={() => setIsOpen(true)} placeholder={placeholder} icon={<SearchIcon className="w-4 h-4" />} autoComplete="off" className="pr-11" />
+          <BotaoVozBusca className="absolute right-1.5 top-0.5" />
         
 
           {isOpen && <div className="absolute z-50 w-full mt-2 bg-white border-2 border-blue-300 rounded-lg shadow-2xl max-h-96 overflow-y-auto">

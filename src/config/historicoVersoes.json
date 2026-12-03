@@ -2,6 +2,16 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.4",
+      "data": "2026-12-03",
+      "itens": [
+        "Pesquisa de paciente por voz em todo o app: os campos de busca de paciente ganharam um microfone. Clique, fale o nome (ou CPF/telefone) e a busca é preenchida sozinha.",
+        "Vale para a lista de Pacientes, Nova Consulta, Boleto, Prontuários, Cobranças, Mensagens e a busca do titular no cadastro.",
+        "No assistente, de qualquer tela: \"pesquisar paciente Maria da Silva\" mostra os pacientes encontrados, com os botões Cadastro, Marcar e Prontuário. A resposta é imediata e não usa a IA.",
+        "O microfone aparece quando o assistente está ativo na clínica e tem voz configurada."
+      ]
+    },
+    {
       "versao": "2.8.3",
       "data": "2026-12-02",
       "itens": [

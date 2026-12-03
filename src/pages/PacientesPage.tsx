@@ -1,3 +1,4 @@
+import { BotaoVozBusca } from '../components/BotaoVozBusca';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -662,9 +663,9 @@ export function PacientesPage({
         <div className="flex-shrink-0 p-4 border-b border-gray-200">
           <form onSubmit={handleSearch}>
             <div className="flex gap-2">
-              <div className="flex-1">
-                <Input ref={searchInputRef} placeholder="Buscar por nome, CPF, telefone ou email..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} onFocus={handleSearchFocus} icon={loading ? <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div> : <SearchIcon className="w-4 h-4" />} />
-                
+              <div className="flex-1 relative">
+                <Input ref={searchInputRef} className="pr-11" placeholder="Buscar por nome, CPF, telefone ou email..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} onFocus={handleSearchFocus} icon={loading ? <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div> : <SearchIcon className="w-4 h-4" />} />
+                <BotaoVozBusca className="absolute right-1.5 top-0.5" />
               </div>
               {searchInput && <Button variant="ghost" onClick={handleClearSearch} type="button">
                 

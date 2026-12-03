@@ -70,7 +70,7 @@ export const assistenteApi = {
   historico: {autor: string;texto: string;}[],
   contexto: {tela?: string;} = {}) =>
   postar<ResultadoAssistente>('/mensagem', ctx, { texto, historico, contexto }),
-  transcrever: (ctx: Contexto, audioBase64: string, mime: string, contexto: 'agenda' | 'prontuario' = 'agenda') =>
+  transcrever: (ctx: Contexto, audioBase64: string, mime: string, contexto: 'agenda' | 'prontuario' | 'busca' = 'agenda') =>
   postar<{texto: string;}>('/transcrever', ctx, { audioBase64, mime, contexto }),
   prontuario: (
   ctx: Contexto,

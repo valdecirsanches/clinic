@@ -77,6 +77,7 @@ async function comTempoLimite(ms, fn) {
 const EXTENSOES = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-m4a': 'm4a' };
 
 const PROMPT_TRANSCRICAO = {
+  busca: 'Nome de paciente para buscar no cadastro: Maria da Silva, José Carlos de Souza, Ana Paula Oliveira, CPF, telefone.',
   agenda: 'Recepção de clínica marcando consultas: paciente, doutora, doutor, horário, segunda, terça, quarta, quinta, sexta.',
   prontuario:
   'Médico ditando prontuário: queixa principal, história da doença atual, anamnese, exame físico, pressão arterial 12 por 8, ' +
