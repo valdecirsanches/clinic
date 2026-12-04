@@ -4,6 +4,7 @@
 // antes de entrar (services/doisFatores.js).
 
 const express = require('express');
+const contaPF = require('../services/contaPessoaFisica');
 const router = express.Router();
 const dbGlobal = require('../databaseGlobal');
 const senhas = require('../services/senhas');
@@ -277,6 +278,21 @@ async function dadosDaReceita(cnpj) {
   }
 }
 
+// GET /api/auth/cadastro/cpf/:cpf — conta de profissional autônomo (CPF):
+// confere o CPF e se ele já tem conta (sem consulta à Receita).
+router.get('/cadastro/cpf/:cpf', async (req, res) => {
+  try {
+    const cpf = somenteDigitos(req.params.cpf);
+    if (!contaPF.cpfValido(cpf)) return res.status(400).json({ error: 'CPF inválido' });
+    const op = await contaPF.contaDoCpf(cpf);
+    if (!op) return res.json({ existe: false });
+    const temUsuarios = (await totalUsuarios(op.id)) > 0;
+    res.json({ existe: true, temUsuarios, operadora: temUsuarios ? null : { id: op.id, nome: op.nome } });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /api/auth/cadastro/cnpj/:cnpj
 router.get('/cadastro/cnpj/:cnpj', async (req, res) => {
   try {
@@ -331,7 +347,10 @@ router.post('/cadastro', async (req, res) => {
   if (bloqueado(chaveIp, 10)) return res.status(429).json({ error: 'Muitos cadastros a partir deste endereço. Tente mais tarde.' });
   try {
     const { operadora, usuario } = req.body || {};
-    let cnpj = (operadora && operadora.cnpj) || req.body?.cnpj;
+    // Conta de profissional autônomo: documento = CPF, uma clínica só
+    const pf = (operadora && operadora.tipoPessoa === 'PF') || req.body?.tipoPessoa === 'PF';
+    const cpf = pf ? somenteDigitos((operadora && operadora.cpf) || req.body?.cpf) : null;
+    let cnpj = pf ? cpf : (operadora && operadora.cnpj) || req.body?.cnpj;
     if (!cnpj && req.body?.operadoraExistenteId) {
       const existente = await dbGlobal.prepare('SELECT cnpj FROM operadoras WHERE id = ?').get(String(req.body.operadoraExistenteId));
       cnpj = existente && existente.cnpj;
@@ -341,7 +360,9 @@ router.post('/cadastro', async (req, res) => {
     const senha = String(usuario?.senha || '');
     if (!nome || !email || !senha) return res.status(400).json({ error: 'Informe nome, e-mail e senha.' });
     if (senha.length < 8) return res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
-    if (somenteDigitos(cnpj).length !== 14) return res.status(400).json({ error: 'CNPJ inválido' });
+    if (pf) {
+      if (!contaPF.cpfValido(cpf)) return res.status(400).json({ error: 'CPF inválido' });
+    } else if (somenteDigitos(cnpj).length !== 14) return res.status(400).json({ error: 'CNPJ inválido' });
     if (await dbGlobal.prepare('SELECT id FROM usuarios WHERE LOWER(email) = LOWER(?)').get(email)) {
       return res.status(409).json({ error: `O e-mail "${email}" já está cadastrado.`, code: 'EMAIL_DUPLICADO' });
     }
@@ -355,21 +376,28 @@ router.post('/cadastro', async (req, res) => {
       return res.status(e.status || 400).json({ error: e.message, code: e.codigo });
     }
 
-    let op = await operadoraPorCnpj(cnpj);
+    let op = pf ? await contaPF.contaDoCpf(cpf) : await operadoraPorCnpj(cnpj);
     if (op) {
       if ((await totalUsuarios(op.id)) > 0) {
         return res.status(409).json({ error: 'Esta operadora já possui usuários cadastrados. Entre em contato com o administrador para solicitar acesso.' });
       }
     } else {
+      // PF: o "nome da conta" é o do consultório (ou o do profissional) e a
+      // razão social é o nome completo do profissional
+      if (pf && operadora) {
+        operadora.razaoSocial = String(operadora.razaoSocial || nome).trim();
+        operadora.nome = String(operadora.nome || '').trim() || operadora.razaoSocial;
+      }
       if (!operadora || !String(operadora.nome || '').trim() || !String(operadora.razaoSocial || '').trim()) {
-        return res.status(400).json({ error: 'Preencha os dados da operadora.' });
+        return res.status(400).json({ error: pf ? 'Preencha os seus dados.' : 'Preencha os dados da operadora.' });
       }
       const id = `op${Date.now()}`;
       await dbGlobal.prepare(
-        `INSERT INTO operadoras (id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa, criadoEm)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        `INSERT INTO operadoras (id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa, criadoEm, tipoPessoa, cpf)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
       ).run(id, String(operadora.nome).trim(), String(cnpj).trim(), String(operadora.razaoSocial).trim(),
-      operadora.telefone || null, operadora.email || null, operadora.endereco || null, new Date().toISOString().split('T')[0]);
+      operadora.telefone || null, operadora.email || null, operadora.endereco || null, new Date().toISOString().split('T')[0],
+      pf ? 'PF' : 'PJ', pf ? cpf : null);
       op = { id };
     }
 
@@ -385,7 +413,7 @@ router.post('/cadastro', async (req, res) => {
     registrarFalha(chaveIp);
     autenticacao.esquecerClinicas();
     console.log(`✅ [cadastro] Conta criada: ${email} (admin) na operadora ${op.id}`);
-    res.json({ ok: true, operadoraId: op.id, usuarioId });
+    res.json({ ok: true, operadoraId: op.id, usuarioId, tipoPessoa: pf ? 'PF' : 'PJ' });
   } catch (err) {
     console.error('❌ [cadastro]', err);
     res.status(500).json({ error: err.message });

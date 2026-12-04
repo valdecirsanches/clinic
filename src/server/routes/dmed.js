@@ -7,6 +7,7 @@
 // (8 primeiros dígitos) da clínica escolhida.
 
 const express = require('express');
+const contaPF = require('../services/contaPessoaFisica');
 const router = express.Router();
 const { getClinicaDB } = require('../databaseClinica');
 const dbGlobal = require('../databaseGlobal');
@@ -88,6 +89,13 @@ async function montar(clinicaId, ano, fontes) {
   if (!clinica) {
     const e = new Error('Clínica não encontrada.');
     e.status = 404;
+    throw e;
+  }
+  // Profissional autônomo (CPF) não entrega DMED: os recibos vão pelo Receita Saúde
+  if (await contaPF.ehContaPF(clinica.operadoraId)) {
+    const e = new Error('Conta de profissional autônomo (CPF): a DMED não se aplica. Os recibos dos pacientes são emitidos pelo Receita Saúde, da Receita Federal.');
+    e.status = 400;
+    e.code = 'DMED_CONTA_PF';
     throw e;
   }
   const dados = await carregarDados(grupo, ano, fontes);

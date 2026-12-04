@@ -229,7 +229,7 @@ const PUBLICAS = [
 // Login, duas etapas e criação de conta
 [['POST'], /^\/auth\/(login|login\/verificar|login\/reenviar|cadastro|cadastro\/codigo|cadastro\/confirmar|logout)\/?$/],
 [['GET'], /^\/auth\/cadastro\/config\/?$/],
-[['GET'], /^\/auth\/cadastro\/cnpj\/[^/]+\/?$/],
+[['GET'], /^\/auth\/cadastro\/(cnpj|cpf)\/[^/]+\/?$/],
 // Instaladores (PrintServer, leitor biométrico)
 [['GET'], /^\/downloads\/(arquivo\/[^/]+|listar)\/?$/],
 // Webhooks de serviços externos (WAHA, Meta, Mercado Pago, Itaú)
@@ -473,6 +473,11 @@ async function regraDeEntidadesGlobais(req, usuario) {
   // ---------- Operadoras ----------
   if (/^\/operadoras(\/|$)/.test(caminho)) {
     if (/^\/operadoras\/consulta-cnpj\//.test(caminho)) return null;
+    // Conta CPF → CNPJ: o administrador da própria conta pode converter
+    if (metodo === 'POST' && ehAdmin && caminho === `/operadoras/${minhaOperadora}/converter-cnpj`) {
+      esquecerClinicas();
+      return null;
+    }
     if (!leitura) return proibido('Somente o super administrador pode alterar operadoras.');
     filtrarResposta(res(req), (item) => item && String(item.id) === minhaOperadora);
     return null;

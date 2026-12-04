@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { mascaraCpf, soDigitos } from '../utils/documentoConta';
 import { API_BASE_URL } from '../config/api';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -735,7 +736,7 @@ export function BancoConfigForm({
               <Input label="Razão Social / Nome *" value={formData.nomeCedente} onChange={(e) => handleChange('nomeCedente', e.target.value)} placeholder="Nome da Clínica" />
               
 
-              <Input label="CNPJ / CPF *" value={formData.cnpjCedente} onChange={(e) => handleChange('cnpjCedente', formatarCNPJ(e.target.value))} placeholder="00.000.000/0001-00" />
+              <Input label="CNPJ / CPF *" value={formData.cnpjCedente} onChange={(e) => handleChange('cnpjCedente', soDigitos(e.target.value).length <= 11 ? mascaraCpf(e.target.value) : formatarCNPJ(e.target.value))} placeholder="CNPJ ou, para profissional autônomo, CPF" />
               
             </div>
             <div className="mb-4">

@@ -2,6 +2,18 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.9.0",
+      "data": "2026-12-04",
+      "itens": [
+        "Nova conta de profissional autônomo: médicos, dentistas, psicólogos e outros profissionais que atendem como pessoa física podem usar o EasyClin com o próprio CPF. Ao criar a conta, escolha \"Profissional autônomo\".",
+        "A conta com CPF tem um consultório (uma clínica) e pode ter a equipe toda (secretária, recepção), com os mesmos planos. Cada CPF tem uma conta só.",
+        "Recibos e impressos da conta com CPF saem com o CPF e o registro no conselho (ex.: CRM 12345/SP) no lugar do CNPJ.",
+        "Quando abrir uma empresa, é só ir em Clínicas e usar \"Converter para CNPJ\": tudo continua igual e a conta passa a poder ter outras clínicas.",
+        "A DMED não aparece para a conta com CPF: o profissional pessoa física emite os recibos pelo Receita Saúde, da Receita Federal. A tela da DMED explica isso.",
+        "Configurações bancárias aceitam CPF do beneficiário. As contas de empresa (CNPJ) continuam exatamente como antes."
+      ]
+    },
+    {
       "versao": "2.8.7",
       "data": "2026-12-03",
       "itens": [

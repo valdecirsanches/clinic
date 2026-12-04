@@ -494,6 +494,11 @@ export interface Clinica {
   operadoraId: string;
   nome: string;
   cnpj: string;
+  /** Conta de profissional autônomo: CPF e registro no conselho */
+  cpfResponsavel?: string | null;
+  conselho?: string | null;
+  registroConselho?: string | null;
+  ufConselho?: string | null;
   endereco: string;
   telefone: string;
   email: string;
@@ -528,6 +533,9 @@ export interface Operadora {
   planoId?: string; // Plano da operadora (default: 'gratuito')
   logoUrl?: string; // ⭐ Logo da operadora (base64 ou URL)
   criadoEm: string;
+  /** 'PF' = profissional autônomo (CPF, uma clínica só); ausente/'PJ' = empresa */
+  tipoPessoa?: 'PF' | 'PJ';
+  cpf?: string | null;
 }
 export interface Dependente {
   id: string;

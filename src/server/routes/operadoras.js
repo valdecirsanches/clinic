@@ -1,6 +1,7 @@
 // ==================== ROTAS DE OPERADORAS ====================
 
 const express = require('express');
+const contaPF = require('../services/contaPessoaFisica');
 const router = express.Router();
 const dbGlobal = require('../databaseGlobal');
 const { getDbPathForClinica } = require('../databaseClinica');
@@ -90,8 +91,18 @@ router.get('/', async (req, res) => {
 // POST /api/operadoras - Cria nova operadora
 router.post('/', async (req, res) => {
   try {
-    const { nome, cnpj, razaoSocial, telefone, email, endereco, ativa, planoId, logoUrl } = req.body;
+    const { nome, razaoSocial, telefone, email, endereco, ativa, planoId, logoUrl } = req.body;
+    let { cnpj } = req.body;
     const id = `op${Date.now()}`;
+    // Conta de profissional autônomo: o documento é o CPF (uma clínica só)
+    const tipoPessoa = req.body.tipoPessoa === 'PF' ? 'PF' : 'PJ';
+    let cpf = null;
+    if (tipoPessoa === 'PF') {
+      cpf = contaPF.digitos(req.body.cpf || cnpj);
+      if (!contaPF.cpfValido(cpf)) return res.status(400).json({ error: 'CPF inválido.' });
+      if (await contaPF.contaDoCpf(cpf)) return res.status(409).json({ error: 'Este CPF já tem uma conta no EasyClin.', code: 'CPF_EM_USO' });
+      cnpj = cpf;
+    }
     const criadoEm = new Date().toISOString().split('T')[0];
 
     // Garante colunas extras
@@ -105,12 +116,12 @@ router.post('/', async (req, res) => {
     }
 
     await dbGlobal.prepare(`
-      INSERT INTO operadoras (id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa, planoId, logoUrl, criadoEm)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa ? 1 : 0, planoId || 'gratuito', logoUrl || null, criadoEm);
+      INSERT INTO operadoras (id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa, planoId, logoUrl, criadoEm, tipoPessoa, cpf)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa ? 1 : 0, planoId || 'gratuito', logoUrl || null, criadoEm, tipoPessoa, cpf);
 
     console.log(`✅ Operadora criada: ${id} com plano ${planoId || 'gratuito'}`);
-    res.json({ id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa, planoId: planoId || 'gratuito', logoUrl: logoUrl || null, criadoEm });
+    res.json({ id, nome, cnpj, razaoSocial, telefone, email, endereco, ativa, planoId: planoId || 'gratuito', logoUrl: logoUrl || null, criadoEm, tipoPessoa, cpf });
   } catch (err) {
     console.error('❌ Erro ao criar operadora:', err);
     res.status(500).json({ error: err.message });
@@ -121,7 +132,11 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const { nome, cnpj, razaoSocial, telefone, email, endereco, ativa, planoId, logoUrl } = req.body;
+    const { nome, razaoSocial, telefone, email, endereco, ativa, planoId, logoUrl } = req.body;
+    let { cnpj } = req.body;
+    // Conta CPF: o documento não muda por aqui (só pela conversão para CNPJ)
+    const conta = await contaPF.dadosDaConta(id);
+    if (conta && conta.tipoPessoa === 'PF') cnpj = conta.cnpj;
 
     // Garante colunas extras
     const columns = await dbGlobal.pragma('table_info(operadoras)');
@@ -142,6 +157,19 @@ router.put('/:id', async (req, res) => {
   } catch (err) {
     console.error('❌ Erro ao atualizar operadora:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/operadoras/:id/converter-cnpj — conta de profissional autônomo
+// (CPF) vira empresa: mesma conta, mesma clínica e todos os dados; a partir
+// daí pode ter outras clínicas. O administrador da própria conta pode fazer.
+router.post('/:id/converter-cnpj', async (req, res) => {
+  try {
+    const op = await contaPF.converterParaEmpresa(req.params.id, req.body || {});
+    console.log(`✅ Conta ${op.id} convertida de CPF para CNPJ ${op.cnpj}`);
+    res.json({ ok: true, operadora: op });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message, code: err.code });
   }
 });
 

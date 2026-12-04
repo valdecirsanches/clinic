@@ -271,6 +271,17 @@ async function migrateColumns() {
   await migrarColuna('usuarios', 'cidade', 'VARCHAR(255)');
   await migrarColuna('usuarios', 'cepUsuario', 'VARCHAR(10)');
   await migrarColuna('usuarios', 'ufEndereco', 'VARCHAR(2)');
+
+  // ⭐ Conta de profissional autônomo (pessoa física, CPF, uma clínica só).
+  //    Aditivo: toda operadora que já existe fica 'PJ' e nada muda para ela.
+  //    Na conta PF o CPF também vai em operadoras.cnpj (coluna NOT NULL UNIQUE
+  //    = "documento da conta"): 11 dígitos nunca colidem com um CNPJ (14).
+  await migrarColuna('operadoras', 'tipoPessoa', "VARCHAR(2) NOT NULL DEFAULT 'PJ'");
+  await migrarColuna('operadoras', 'cpf', 'VARCHAR(20)');
+  await migrarColuna('clinicas', 'cpfResponsavel', 'VARCHAR(20)');
+  await migrarColuna('clinicas', 'conselho', 'VARCHAR(20)');
+  await migrarColuna('clinicas', 'registroConselho', 'VARCHAR(30)');
+  await migrarColuna('clinicas', 'ufConselho', 'VARCHAR(2)');
 }
 
 // ==================== DADOS INICIAIS ====================

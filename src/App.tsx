@@ -379,7 +379,8 @@ function MainApp() {
     addOperadora,
     updateOperadora,
     getOperadoraById,
-    getOperadoraByCnpj
+    getOperadoraByCnpj,
+    refresh: recarregarOperadoras
   } = useOperadoras();
   // Determina o operadoraId baseado no tipo de usuário
   const operadoraId =
@@ -398,6 +399,9 @@ function MainApp() {
   }
   const { clinicas, loading: clinicasLoading, addClinica, updateClinica, deleteClinica, getClinicaById } =
   useClinicas(operadoraId || undefined);
+  // Conta de profissional autônomo (CPF): uma clínica só
+  const operadoraDaConta = operadoras.find((o) => o.id === operadoraId);
+  const contaPF = operadoraDaConta?.tipoPessoa === 'PF';
   // Flag para mostrar aviso de configuração incompleta
   const usuarioSemOperadora =
   sessao &&
@@ -1995,7 +1999,7 @@ function MainApp() {
       case 'cobrancas':
         return <CobrancasPage />;
       case 'dmed':
-        return <DmedPage />;
+        return <DmedPage contaPF={contaPF} />;
       case 'assinatura':
         return <AssinaturaFinanceiroPage />;
       case 'mensagens':
@@ -2143,6 +2147,19 @@ function MainApp() {
         return (
           <ClinicasPage
             clinicas={clinicas}
+            contaPF={contaPF}
+            cpfConta={operadoraDaConta?.cpf || operadoraDaConta?.cnpj}
+            onConverterParaCnpj={async (dados) => {
+              const r = await fetch(`${API_BASE_URL}/api/operadoras/${operadoraId}/converter-cnpj`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dados)
+              });
+              const corpo = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(corpo.error || 'Não foi possível converter a conta.');
+              await recarregarOperadoras();
+              success('Conta convertida', 'Agora a conta é de empresa (CNPJ) e pode ter outras clínicas.');
+            }}
             onAddClinica={async (c) => {
               try {
                 await addClinica({
@@ -2299,6 +2316,7 @@ function MainApp() {
               onNavigate={handleNavigate}
               tipoUsuario={sessao.usuario.tipo}
               permissoesMenu={sessao.usuario.permissoesMenu}
+              contaPF={contaPF}
               showCalendar={showCalendarInSidebar}
               selectedDate={selectedDate}
               onDateSelect={setSelectedDate}

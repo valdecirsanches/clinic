@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef, Component } from 'react';
+import { documentoDaClinica } from '../utils/documentoConta';
 import { temPermissao } from '../utils/permissoes';
 import {
   ClockIcon,
@@ -3335,7 +3336,8 @@ export function AgendaPage({
     const contatoParts = [];
     if (clinicaTelefone) contatoParts.push('📞 ' + clinicaTelefone);
     if (clinicaEmail) contatoParts.push('✉️ ' + clinicaEmail);
-    if (clinicaCnpj) contatoParts.push('CNPJ: ' + clinicaCnpj);
+    const docClinica = documentoDaClinica(clinica);
+    if (docClinica) contatoParts.push(docClinica);
     const contatoHtml = contatoParts.join(' • ');
     // Logo HTML
     const logoHtml = clinicaLogo ?

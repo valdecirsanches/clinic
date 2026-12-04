@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, Component } from 'react';
+import { documentoDaClinica } from '../utils/documentoConta';
 import { Modal } from './ui/Modal';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -230,6 +231,8 @@ recibo: Recibo,
 clinicaNome: string,
 clinicaInfo?: {
   cnpj?: string;
+  /** "CNPJ: …" ou, na conta de profissional autônomo, "CPF: … · CRM …" */
+  documento?: string;
   crm?: string;
   endereco?: string;
   telefone?: string;
@@ -252,6 +255,7 @@ profissionalNome?: string)
   const quantiaTexto = recibo.quantiaSupra || valorPorExtenso(recibo.valor);
   const sigla = clinicaInfo?.sigla || clinicaNome.substring(0, 4).toUpperCase();
   const cnpj = clinicaInfo?.cnpj || '';
+  const docClinica = clinicaInfo?.documento || (cnpj ? 'CNPJ: ' + cnpj : '');
   const crm = clinicaInfo?.crm || '';
   const endereco = clinicaInfo?.endereco || '';
   const telefone = clinicaInfo?.telefone || '';
@@ -270,7 +274,7 @@ profissionalNome?: string)
         <div class="clinica-nome">${clinicaNome}</div>
       </div>
       <div class="info-row">
-        <span>${cnpj ? 'CNPJ: ' + cnpj : ''}</span>
+        <span>${docClinica}</span>
         <span class="right">${crm ? 'CRM: ' + crm : ''}</span>
       </div>
       ${endereco ? '<div class="endereco-row">' + endereco + (telefone ? ' - Telefone: ' + telefone : '') + '</div>' : ''}
@@ -435,6 +439,8 @@ recibo: Recibo,
 clinicaNome: string,
 clinicaInfo?: {
   cnpj?: string;
+  /** "CNPJ: …" ou, na conta de profissional autônomo, "CPF: … · CRM …" */
+  documento?: string;
   crm?: string;
   endereco?: string;
   telefone?: string;
@@ -469,6 +475,7 @@ logo?: {
   const quantiaTexto = recibo.quantiaSupra || valorPorExtenso(recibo.valor);
   const sigla = clinicaInfo?.sigla || clinicaNome.substring(0, 4).toUpperCase();
   const cnpj = clinicaInfo?.cnpj || '';
+  const docClinica = clinicaInfo?.documento || (cnpj ? 'CNPJ: ' + cnpj : '');
   const crm = clinicaInfo?.crm || '';
   const endereco = clinicaInfo?.endereco || '';
   const telefone = clinicaInfo?.telefone || '';
@@ -501,7 +508,7 @@ logo?: {
     doc.setFontSize(8);
     doc.setTextColor(60, 60, 60);
     doc.setFont('helvetica', 'normal');
-    if (cnpj) doc.text('CNPJ: ' + cnpj, boxX + 5, y);
+    if (docClinica) doc.text(docClinica, boxX + 5, y);
     if (crm)
     doc.text('CRM: ' + crm, boxX + boxWidth - 5, y, {
       align: 'right'
@@ -639,6 +646,8 @@ recibo: Recibo,
 clinicaNome: string,
 clinicaInfo?: {
   cnpj?: string;
+  /** "CNPJ: …" ou, na conta de profissional autônomo, "CPF: … · CRM …" */
+  documento?: string;
   crm?: string;
   endereco?: string;
   telefone?: string;
@@ -673,6 +682,7 @@ logo?: {
   const quantiaTexto = recibo.quantiaSupra || valorPorExtenso(recibo.valor);
   const sigla = clinicaInfo?.sigla || clinicaNome.substring(0, 4).toUpperCase();
   const cnpj = clinicaInfo?.cnpj || '';
+  const docClinica = clinicaInfo?.documento || (cnpj ? 'CNPJ: ' + cnpj : '');
   const crm = clinicaInfo?.crm || '';
   const endereco = clinicaInfo?.endereco || '';
   const telefone = clinicaInfo?.telefone || '';
@@ -716,7 +726,7 @@ logo?: {
     doc.setFontSize(8);
     doc.setTextColor(60, 60, 60);
     doc.setFont('helvetica', 'normal');
-    if (cnpj) doc.text('CNPJ: ' + cnpj, boxX + 5, y);
+    if (docClinica) doc.text(docClinica, boxX + 5, y);
     if (crm)
     doc.text('CRM: ' + crm, boxX + boxWidth - 5, y, {
       align: 'right'
@@ -1115,6 +1125,7 @@ export function ReciboModal({
     setClinicaNome(cNome);
     setClinicaInfo({
       cnpj: parsed.clinicaAtual?.cnpj || '',
+      documento: documentoDaClinica(parsed.clinicaAtual),
       crm: parsed.clinicaAtual?.crm || '',
       endereco: parsed.clinicaAtual?.endereco || '',
       telefone: parsed.clinicaAtual?.telefone || '',

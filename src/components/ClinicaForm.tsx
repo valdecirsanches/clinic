@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { documentoFormatado } from '../utils/documentoConta';
 import { reduzirImagem } from '../utils/imagemLogo';
 import { Modal } from './ui/Modal';
 import { Input } from './ui/Input';
@@ -21,14 +22,31 @@ interface ClinicaFormProps {
   onSave: (clinica: any) => void;
   clinica?: Clinica;
   operadoraId?: string;
+  /** Conta de profissional autônomo: sem CNPJ; mostra o CPF e o registro no conselho */
+  contaPF?: boolean;
+  cpfConta?: string | null;
 }
+
+const CONSELHOS = ['CRM', 'CRO', 'CRP', 'CREFITO', 'CRFa', 'CRN', 'COREN', 'CRBM', 'CRF', 'Outro'];
+const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 export function ClinicaForm({
   isOpen,
   onClose,
   onSave,
   clinica,
-  operadoraId
+  operadoraId,
+  contaPF = false,
+  cpfConta
 }: ClinicaFormProps) {
+  // Registro no conselho (conta de profissional autônomo)
+  const [conselhoDados, setConselhoDados] = useState({ conselho: '', registroConselho: '', ufConselho: '' });
+  useEffect(() => {
+    setConselhoDados({
+      conselho: clinica?.conselho || '',
+      registroConselho: clinica?.registroConselho || '',
+      ufConselho: clinica?.ufConselho || ''
+    });
+  }, [clinica, isOpen]);
   const [formData, setFormData] = useState({
     nome: '',
     cnpj: '',
@@ -219,6 +237,7 @@ export function ClinicaForm({
     join(', ');
     onSave({
       ...formData,
+      ...(contaPF ? { ...conselhoDados, cnpj: '' } : {}),
       endereco: enderecoCompleto || formData.endereco,
       operadoraId: clinica?.operadoraId || operadoraId
     });
@@ -245,7 +264,7 @@ export function ClinicaForm({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={clinica ? 'Editar Clínica' : 'Nova Clínica'}
+      title={clinica ? contaPF ? 'Editar Consultório' : 'Editar Clínica' : contaPF ? 'Seu Consultório' : 'Nova Clínica'}
       size="large"
       footer={
       <>
@@ -350,6 +369,30 @@ export function ClinicaForm({
           required />
         
 
+        {contaPF ?
+        <div className="space-y-3 rounded-lg border border-teal-100 bg-teal-50/50 p-3">
+            <p className="text-sm text-gray-700">
+              Conta de profissional autônomo: o documento é o seu <strong>{documentoFormatado(cpfConta) || 'CPF'}</strong>, que sai nos recibos e documentos junto com o registro no conselho.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="clinica-conselho" className="mb-1 block text-sm font-medium text-gray-700">Conselho</label>
+                <select id="clinica-conselho" value={conselhoDados.conselho} onChange={(e) => setConselhoDados({ ...conselhoDados, conselho: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-200">
+                  <option value="">Selecione</option>
+                  {CONSELHOS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <Input label="Número do registro" value={conselhoDados.registroConselho} onChange={(e) => setConselhoDados({ ...conselhoDados, registroConselho: e.target.value })} placeholder="Ex.: 123456" />
+              <div>
+                <label htmlFor="clinica-uf-conselho" className="mb-1 block text-sm font-medium text-gray-700">UF do registro</label>
+                <select id="clinica-uf-conselho" value={conselhoDados.ufConselho} onChange={(e) => setConselhoDados({ ...conselhoDados, ufConselho: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-200">
+                  <option value="">UF</option>
+                  {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+            </div>
+          </div> :
+
         <Input
           label="CNPJ"
           value={formData.cnpj}
@@ -361,7 +404,8 @@ export function ClinicaForm({
           }
           placeholder="00.000.000/0000-00"
           required />
-        
+        }
+
 
         {/* CEP com busca automática */}
         <div className="relative">

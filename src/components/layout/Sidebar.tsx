@@ -57,6 +57,8 @@ interface SidebarProps {
   onNavigate: (page: string) => void;
   tipoUsuario: TipoUsuario;
   permissoesMenu?: string[];
+  /** Conta de profissional autônomo (CPF): sem DMED (usa o Receita Saúde) */
+  contaPF?: boolean;
   showCalendar?: boolean;
   selectedDate?: Date;
   onDateSelect?: (date: Date) => void;
@@ -204,6 +206,7 @@ export function Sidebar({
   onNavigate,
   tipoUsuario,
   permissoesMenu,
+  contaPF = false,
   showCalendar = false,
   selectedDate = new Date(),
   onDateSelect = () => {},
@@ -341,6 +344,8 @@ export function Sidebar({
   'dmed'];
 
   const adminSubItemsFiltrados = adminSubItems.filter((item) => {
+    // Profissional autônomo (CPF) não entrega DMED: emite pelo Receita Saúde
+    if (contaPF && item.id === 'dmed') return false;
     // super_admin sempre vê todos os itens admin
     if (tipoUsuario === 'super_admin') return true;
     if (item.onlySuper) {

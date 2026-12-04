@@ -6,20 +6,32 @@ import { Table } from '../components/ui/Table';
 import { Modal } from '../components/ui/Modal';
 import { ClinicaForm } from '../components/ClinicaForm';
 import { Clinica } from '../types';
+import { ConverterContaCnpjModal, type DadosConversaoCnpj } from '../components/ConverterContaCnpjModal';
+import { documentoFormatado } from '../utils/documentoConta';
 export interface ClinicasPageProps {
   clinicas: Clinica[];
   onAddClinica: (clinica: any) => void;
   onUpdateClinica: (id: string, updates: Partial<Clinica>) => void;
   onDeleteClinica?: (id: string) => Promise<void>;
   operadoraId?: string;
+  /** Conta de profissional autônomo (CPF): uma clínica só */
+  contaPF?: boolean;
+  cpfConta?: string | null;
+  onConverterParaCnpj?: (dados: DadosConversaoCnpj) => Promise<void>;
 }
 export function ClinicasPage({
   clinicas,
   onAddClinica,
   onUpdateClinica,
   onDeleteClinica,
-  operadoraId
+  operadoraId,
+  contaPF = false,
+  cpfConta,
+  onConverterParaCnpj
 }: ClinicasPageProps) {
+  const [convertendo, setConvertendo] = useState(false);
+  // Conta CPF com o consultório já cadastrado: não cabe outra clínica
+  const limitePF = contaPF && clinicas.length >= 1;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedClinica, setSelectedClinica] = useState<Clinica | undefined>();
   const [clinicaToDelete, setClinicaToDelete] = useState<Clinica | null>(null);
@@ -69,7 +81,8 @@ export function ClinicasPage({
     label: 'Nome',
     render: (c: Clinica) => <div>
           <div className="font-medium text-gray-900">{c.nome}</div>
-          {c.cnpj && <div className="text-xs text-gray-500">CNPJ: {c.cnpj}</div>}
+          {c.cnpj ? <div className="text-xs text-gray-500">CNPJ: {c.cnpj}</div> :
+      contaPF && cpfConta && <div className="text-xs text-gray-500">{documentoFormatado(cpfConta)}{c.conselho && c.registroConselho ? ` · ${c.conselho} ${c.registroConselho}${c.ufConselho ? `/${c.ufConselho}` : ''}` : ''}</div>}
         </div>
   }, {
     key: 'endereco',
@@ -127,15 +140,32 @@ export function ClinicasPage({
             Administração de todas as clínicas do sistema
           </p>
         </div>
-        <Button onClick={() => {
+        {limitePF ?
+      onConverterParaCnpj &&
+      <Button variant="secondary" onClick={() => setConvertendo(true)} data-testid="converter-cnpj">
+              <BuildingIcon className="w-5 h-5 mr-2" />
+              Converter para CNPJ
+            </Button> :
+
+      <Button onClick={() => {
         setSelectedClinica(undefined);
         setIsModalOpen(true);
       }}>
           
           <PlusIcon className="w-5 h-5 mr-2" />
-          Nova Clínica
+          {contaPF ? 'Cadastrar Consultório' : 'Nova Clínica'}
         </Button>
+      }
       </div>
+
+      {contaPF &&
+    <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-gray-700" data-testid="aviso-conta-pf">
+          <strong>Conta de profissional autônomo ({documentoFormatado(cpfConta) || 'CPF'}).</strong>{' '}
+          {limitePF ?
+      'Ela tem um consultório (uma clínica). Para ter outras clínicas, converta a conta para empresa (CNPJ): nada do que já está cadastrado se perde.' :
+      'Cadastre o seu consultório para começar. A conta com CPF tem uma clínica; com CNPJ, pode ter várias.'}
+        </div>
+    }
 
       <Card>
         {clinicas.length === 0 ? <div className="text-center py-12">
@@ -168,7 +198,10 @@ export function ClinicasPage({
       <ClinicaForm isOpen={isModalOpen} onClose={() => {
       setIsModalOpen(false);
       setSelectedClinica(undefined);
-    }} onSave={handleSaveClinica} clinica={selectedClinica} operadoraId={operadoraId} />
+    }} onSave={handleSaveClinica} clinica={selectedClinica} operadoraId={operadoraId} contaPF={contaPF} cpfConta={cpfConta} />
+      {onConverterParaCnpj &&
+    <ConverterContaCnpjModal isOpen={convertendo} onClose={() => setConvertendo(false)} onConverter={onConverterParaCnpj} />
+    }
       
 
       {/* Modal de Confirmação de Exclusão em Cascata */}

@@ -7,6 +7,12 @@
  */
 
 const fetch = require('node-fetch');
+
+// CNPJ com 14 dígitos (como sempre); CPF do profissional autônomo vai com 11
+function identificadorBeneficiario(doc) {
+  const d = String(doc || '').replace(/\D/g, '');
+  return d.length === 11 ? d : d.padStart(14, '0');
+}
 const { getDb } = require('../databaseGlobal');
 
 /**
@@ -222,7 +228,7 @@ async function registrarBoleto(bancoConfigId, dadosBoleto) {
         'Accept': 'application/vnd.itau',
         'access_token': token,
         'itau-chave': config.itauKey,
-        'identificador': config.cnpjCedente.replace(/\D/g, '').padStart(14, '0'),
+        'identificador': identificadorBeneficiario(config.cnpjCedente),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
@@ -332,7 +338,7 @@ async function consultarSituacao(bancoConfigId, nossoNumero) {
         'Accept': 'application/vnd.itau',
         'access_token': token,
         'itau-chave': config.itauKey,
-        'identificador': config.cnpjCedente.replace(/\D/g, '').padStart(14, '0'),
+        'identificador': identificadorBeneficiario(config.cnpjCedente),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)

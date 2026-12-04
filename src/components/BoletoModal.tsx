@@ -1,4 +1,5 @@
 import React, { useEffect, useState, Component } from 'react';
+import { documentoFormatado } from '../utils/documentoConta';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -210,7 +211,7 @@ function gerarPDFBoleto(valor: number, dataVencimento: string, numeroDocumento: 
     doc.text('Agência / Código Cedente', boxX + boxW - 40, y);
     doc.setFontSize(8);
     doc.setTextColor(0);
-    doc.text(`${cedenteNome} - CNPJ: ${cedenteCnpj}`, boxX + 2, y + 4);
+    doc.text(`${cedenteNome} - ${documentoFormatado(cedenteCnpj) || cedenteCnpj}`, boxX + 2, y + 4);
     doc.text(agencia && conta ? `${agencia} / ${conta}` : '', boxX + boxW - 3, y + 4, {
       align: 'right'
     });
@@ -553,7 +554,7 @@ export function BoletoModal({
     // Valida se tem CNPJ configurado
     const cnpj = bancoConfig?.cnpjCedente || clinicaCnpj;
     if (!cnpj) {
-      showError('Erro', 'CNPJ do cedente não configurado. Verifique as Configurações Bancárias');
+      showError('Erro', 'CNPJ ou CPF do cedente não configurado. Verifique as Configurações Bancárias');
       return;
     }
     gerarCodigos(parseFloat(formData.valor), formData.dataVencimento);

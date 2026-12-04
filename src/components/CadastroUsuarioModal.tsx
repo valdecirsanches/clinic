@@ -16,11 +16,13 @@ import {
 'lucide-react';
 import { PasswordInput } from './ui/PasswordInput';
 import { API_BASE_URL } from '../config/api';
+import { cpfValido, mascaraCpf } from '../utils/documentoConta';
 import type { ResultadoLogin } from '../types/login';
 
 // ==================== CRIAR CONTA — PASSO A PASSO ====================
 // Uma pergunta por vez, com o progresso no topo:
-//   1. Sua empresa (CNPJ — os dados da Receita vêm sozinhos)
+//   1. Sua empresa (CNPJ — os dados da Receita vêm sozinhos) ou, para o
+//      profissional autônomo, o CPF (conta de uma clínica só)
 //   2. Sobre você (nome, e-mail e celular)
 //   3. Confirmar e-mail (código de 6 dígitos)
 //   4. Confirmar celular (código pelo WhatsApp ou SMS)
@@ -56,7 +58,7 @@ interface Envio {
 }
 
 const ROTULOS: Record<Etapa, string> = {
-  empresa: 'Empresa',
+  empresa: 'Conta',
   voce: 'Seus dados',
   email: 'E-mail',
   celular: 'Celular',
@@ -192,7 +194,9 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
   const [aviso, setAviso] = useState('');
   const [querSair, setQuerSair] = useState(false);
 
-  // Empresa
+  // Empresa (CNPJ) ou profissional autônomo (CPF, uma clínica só)
+  const [tipoConta, setTipoConta] = useState<'PJ' | 'PF'>('PJ');
+  const [cpf, setCpf] = useState('');
   const [cnpj, setCnpj] = useState('');
   const [busca, setBusca] = useState<'nada' | 'buscando' | 'nova' | 'existente' | 'bloqueada'>('nada');
   const [operadoraExistente, setOperadoraExistente] = useState<{id: string;nome: string;razaoSocial?: string;} | null>(null);
@@ -242,6 +246,8 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
 
   const limparTudo = () => {
     setEtapa('empresa');
+    setTipoConta('PJ');
+    setCpf('');
     setCnpj('');
     setBusca('nada');
     setOperadoraExistente(null);
@@ -269,7 +275,7 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
     onClose();
   };
   const pedirParaFechar = () => {
-    if (etapa === 'pronto' || etapa === 'empresa' && !cnpj) return fechar();
+    if (etapa === 'pronto' || etapa === 'empresa' && !cnpj && !cpf) return fechar();
     setQuerSair(true);
   };
 
@@ -320,7 +326,47 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
     }
   };
 
-  const podeSeguirEmpresa =
+  // ---------- Profissional autônomo (CPF) ----------
+  const buscarCpf = async (valor: string) => {
+    setErro('');
+    if (digitos(valor).length !== 11) return;
+    if (!cpfValido(valor)) {
+      setBusca('nada');
+      setErro('Este CPF não é válido. Confira os números.');
+      return;
+    }
+    setBusca('buscando');
+    try {
+      const d = await chamar(`cadastro/cpf/${digitos(valor)}`);
+      if (d.existe && d.temUsuarios) {
+        setBusca('bloqueada');
+        return;
+      }
+      if (d.existe && d.operadora) {
+        setOperadoraExistente(d.operadora);
+        setBusca('existente');
+        return;
+      }
+      setOperadoraExistente(null);
+      setVeioDaReceita(false);
+      setBusca('nova');
+    } catch (e: any) {
+      setBusca('nada');
+      setErro(e.message);
+    }
+  };
+
+  const trocarTipoConta = (t: 'PJ' | 'PF') => {
+    if (t === tipoConta) return;
+    setTipoConta(t);
+    setBusca('nada');
+    setOperadoraExistente(null);
+    setErro('');
+    setEmpresa({ nome: '', razaoSocial: '', telefone: '', email: '', endereco: '' });
+  };
+
+  const podeSeguirEmpresa = tipoConta === 'PF' ?
+  busca === 'existente' || busca === 'nova' :
   busca === 'existente' || busca === 'nova' && empresa.nome.trim().length > 1 && empresa.razaoSocial.trim().length > 1;
 
   // ---------- Você ----------
@@ -423,10 +469,13 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
     setErro('');
     setOcupado(true);
     try {
-      const novaOperadora = busca === 'nova' ? { ...empresa, cnpj: digitos(cnpj), ativa: true } : null;
+      const pf = tipoConta === 'PF';
+      const novaOperadora = busca !== 'nova' ? null : pf ?
+      { tipoPessoa: 'PF', cpf: digitos(cpf), nome: empresa.nome.trim() || nome.trim(), razaoSocial: nome.trim(), ativa: true } :
+      { ...empresa, cnpj: digitos(cnpj), ativa: true };
       await chamar('cadastro', {
         operadora: novaOperadora,
-        cnpj: digitos(cnpj),
+        ...(pf ? { tipoPessoa: 'PF', cpf: digitos(cpf) } : { cnpj: digitos(cnpj) }),
         operadoraExistenteId: operadoraExistente?.id || null,
         usuario: { nome: nome.trim(), email: email.trim(), senha, celular: digitos(celular) },
         comprovanteEmail,
@@ -529,8 +578,48 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {etapa === 'empresa' &&
           <div className="space-y-5">
-              <Cabecalho icone={<BuildingIcon className="h-6 w-6" />} titulo="Vamos começar pela sua empresa" texto="Digite o CNPJ da clínica ou da empresa responsável. A gente busca os dados para você." />
-              <Campo rotulo="CNPJ" dica="Só os números já bastam.">
+              <Cabecalho icone={<BuildingIcon className="h-6 w-6" />} titulo="Como você atende?" texto={tipoConta === 'PF' ? 'Use o seu CPF. A conta de profissional autônomo tem um consultório (uma clínica) e pode ter a sua equipe.' : 'Digite o CNPJ da clínica ou da empresa responsável. A gente busca os dados para você.'} />
+              <div role="radiogroup" aria-label="Tipo de conta" className="grid grid-cols-2 gap-3">
+                {([
+              ['PJ', 'Empresa', 'Com CNPJ · uma ou várias clínicas'],
+              ['PF', 'Profissional autônomo', 'Com CPF · um consultório']] as const).
+              map(([valor, titulo, texto]) =>
+              <button
+                key={valor}
+                type="button"
+                role="radio"
+                aria-checked={tipoConta === valor}
+                data-testid={`tipo-conta-${valor}`}
+                onClick={() => trocarTipoConta(valor)}
+                className={`rounded-xl border-2 p-3 text-left transition-colors ${tipoConta === valor ? 'border-teal-500 bg-teal-50' : 'border-gray-200 hover:border-gray-300'}`}>
+                
+                    <p className="font-semibold text-gray-900">{titulo}</p>
+                    <p className="mt-0.5 text-xs text-gray-600">{texto}</p>
+                  </button>
+              )}
+              </div>
+              {tipoConta === 'PF' ?
+            <Campo rotulo="Seu CPF" dica="Só os números já bastam.">
+                <div className="relative">
+                  <input
+                  autoFocus
+                  value={cpf}
+                  onChange={(e) => {
+                    const v = mascaraCpf(e.target.value);
+                    setCpf(v);
+                    setBusca('nada');
+                    setErro('');
+                    if (digitos(v).length === 11) buscarCpf(v);
+                  }}
+                  inputMode="numeric"
+                  placeholder="000.000.000-00"
+                  className={classeInput}
+                  data-testid="cpf" />
+
+                  {busca === 'buscando' && <Loader2Icon className="absolute right-3 top-3.5 h-5 w-5 animate-spin text-teal-600" />}
+                </div>
+              </Campo> :
+            <Campo rotulo="CNPJ" dica="Só os números já bastam.">
                 <div className="relative">
                   <input
                   autoFocus
@@ -549,6 +638,7 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
                   {busca === 'buscando' && <Loader2Icon className="absolute right-3 top-3.5 h-5 w-5 animate-spin text-teal-600" />}
                 </div>
               </Campo>
+            }
 
               {busca === 'existente' && operadoraExistente &&
             <Destaque cor="green" icone={<CheckCircle2Icon className="h-5 w-5" />}>
@@ -557,10 +647,23 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
             }
               {busca === 'bloqueada' &&
             <Destaque cor="amber">
-                  Esta empresa já usa o EasyClin. Peça ao administrador da sua equipe para criar o seu acesso em <strong>Administração › Usuários</strong>.
+                  {tipoConta === 'PF' ?
+              <>Este CPF já tem uma conta no EasyClin. Entre com o seu e-mail na tela anterior ou use “Esqueci minha senha”.</> :
+              <>Esta empresa já usa o EasyClin. Peça ao administrador da sua equipe para criar o seu acesso em <strong>Administração › Usuários</strong>.</>
+              }
                 </Destaque>
             }
-              {busca === 'nova' &&
+              {busca === 'nova' && tipoConta === 'PF' &&
+            <div className="space-y-4">
+                  <Destaque cor="teal" icone={<CheckCircle2Icon className="h-5 w-5" />}>
+                    CPF conferido. Depois de criar a conta, você cadastra o seu consultório. Se um dia abrir uma empresa, dá para converter a conta para CNPJ sem perder nada.
+                  </Destaque>
+                  <Campo rotulo="Nome do consultório (opcional)" dica="Como os pacientes conhecem. Se deixar em branco, usamos o seu nome.">
+                    <input value={empresa.nome} onChange={(e) => setEmpresa({ ...empresa, nome: e.target.value })} placeholder="Ex.: Consultório Dra. Ana Souza" className={classeInput} data-testid="consultorio-nome" />
+                  </Campo>
+                </div>
+            }
+              {busca === 'nova' && tipoConta === 'PJ' &&
             <div className="space-y-4">
                   {veioDaReceita ?
               <Destaque cor="teal" icone={<CheckCircle2Icon className="h-5 w-5" />}>
@@ -655,7 +758,7 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
               </ul>
               <div className="rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
                 <p className="font-medium text-gray-700">Resumo</p>
-                <p className="mt-1">{busca === 'existente' ? operadoraExistente?.nome : empresa.nome} · CNPJ {cnpj}</p>
+                <p className="mt-1">{busca === 'existente' ? operadoraExistente?.nome : empresa.nome || nome} · {tipoConta === 'PF' ? `CPF ${cpf}` : `CNPJ ${cnpj}`}</p>
                 <p>{nome} · {email}{celular ? ` · ${celular}` : ''}</p>
               </div>
             </div>
@@ -668,7 +771,7 @@ export function CadastroUsuarioModal({ isOpen, onClose, onEntrar }: CadastroUsua
               </div>
               <h2 id="cadastro-titulo" className="text-2xl font-bold text-gray-900">Tudo pronto, {primeiroNome(nome)}!</h2>
               <p className="mt-2 text-gray-600">Sua conta foi criada{config.confirmarEmail || config.confirmarCelular ? ' e seus contatos foram confirmados' : ''}.</p>
-              <p className="mt-1 text-sm text-gray-500">Ao entrar, o próximo passo é cadastrar a sua primeira clínica.</p>
+              <p className="mt-1 text-sm text-gray-500">Ao entrar, o próximo passo é cadastrar {tipoConta === 'PF' ? 'o seu consultório' : 'a sua primeira clínica'}.</p>
             </div>
           }
 

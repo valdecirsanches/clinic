@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { cpfValido, documentoFormatado, mascaraCpf, soDigitos } from '../utils/documentoConta';
 import { PlusIcon, BuildingIcon, PencilIcon, Trash2Icon, AlertTriangleIcon, CrownIcon, SparklesIcon, UsersIcon, SearchIcon, CheckCircleIcon, XCircleIcon, Loader2Icon, AlertCircleIcon } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -58,6 +59,9 @@ export function OperadorasPage({
   const [cnpjStatus, setCnpjStatus] = useState<'idle' | 'loading' | 'found' | 'not_found' | 'error' | 'inactive'>('idle');
   const [cnpjMessage, setCnpjMessage] = useState('');
   const [cnpjData, setCnpjData] = useState<any>(null);
+  // Conta de profissional autônomo (CPF, uma clínica só) — só no cadastro novo
+  const [tipoPessoaNova, setTipoPessoaNova] = useState<'PJ' | 'PF'>('PJ');
+  const [cpfNova, setCpfNova] = useState('');
   // Modal de alteração de plano
   const [isPlanoModalOpen, setIsPlanoModalOpen] = useState(false);
   const [operadoraPlano, setOperadoraPlano] = useState<Operadora | null>(null);
@@ -215,11 +219,21 @@ export function OperadorasPage({
   // ⭐⭐⭐ NOVO: Verifica se pode salvar (CNPJ deve estar validado para novo cadastro) ⭐⭐⭐
   const podeSalvar = () => {
     if (operadoraEdit) return true; // Edição permite salvar sem revalidar CNPJ
+    if (tipoPessoaNova === 'PF') return Boolean(formData.nome && formData.razaoSocial && cpfValido(cpfNova));
     if (!formData.nome || !formData.cnpj || !formData.razaoSocial) return false;
     if (cnpjStatus !== 'found') return false; // Novo cadastro exige CNPJ validado
     return true;
   };
   const handleSave = () => {
+    if (!operadoraEdit && tipoPessoaNova === 'PF') {
+      if (!cpfValido(cpfNova)) {
+        showError('CPF inválido', 'Confira o CPF do profissional.');
+        return;
+      }
+      onAddOperadora({ ...formData, tipoPessoa: 'PF', cpf: soDigitos(cpfNova), cnpj: soDigitos(cpfNova), planoId: 'gratuito' });
+      handleCloseModal();
+      return;
+    }
     if (!operadoraEdit && cnpjStatus !== 'found') {
       showError('CNPJ Inválido', 'O CNPJ deve ser válido e estar ativo na Receita Federal para cadastrar a operadora.');
       return;
@@ -236,6 +250,8 @@ export function OperadorasPage({
   };
   const handleCloseModal = () => {
     setIsModalOpen(false);
+    setTipoPessoaNova('PJ');
+    setCpfNova('');
     setOperadoraEdit(null);
     setCnpjStatus('idle');
     setCnpjMessage('');
@@ -354,7 +370,11 @@ export function OperadorasPage({
     label: 'Nome'
   }, {
     key: 'cnpj',
-    label: 'CNPJ'
+    label: 'CNPJ / CPF',
+    render: (o: Operadora) => <div>
+          <div className="text-sm text-gray-700">{documentoFormatado(o.cnpj) || o.cnpj}</div>
+          {o.tipoPessoa === 'PF' && <div className="text-xs text-teal-700">Profissional autônomo · 1 clínica</div>}
+        </div>
   }, {
     key: 'razaoSocial',
     label: 'Razão Social'
@@ -470,7 +490,25 @@ export function OperadorasPage({
           </>}>
         
         <form className="space-y-4">
-          {/* ⭐⭐⭐ CAMPO CNPJ COM CONSULTA AUTOMÁTICA ⭐⭐⭐ */}
+          {!operadoraEdit &&
+          <div role="radiogroup" aria-label="Tipo de conta" className="grid grid-cols-2 gap-2">
+              {([['PJ', 'Empresa (CNPJ)', 'Uma ou várias clínicas'], ['PF', 'Profissional autônomo (CPF)', 'Uma clínica só']] as const).map(([v, t, d]) =>
+            <button key={v} type="button" role="radio" aria-checked={tipoPessoaNova === v} onClick={() => setTipoPessoaNova(v)}
+            className={`rounded-lg border-2 p-2.5 text-left ${tipoPessoaNova === v ? 'border-teal-500 bg-teal-50' : 'border-gray-200 hover:border-gray-300'}`}>
+                  <p className="text-sm font-semibold text-gray-900">{t}</p>
+                  <p className="text-xs text-gray-600">{d}</p>
+                </button>
+            )}
+            </div>
+          }
+          {!operadoraEdit && tipoPessoaNova === 'PF' ?
+          <div>
+              <label htmlFor="operadora-cpf" className="block text-sm font-medium text-gray-700 mb-1">CPF do profissional *</label>
+              <input id="operadora-cpf" type="text" value={cpfNova} onChange={(e) => setCpfNova(mascaraCpf(e.target.value))} placeholder="000.000.000-00" inputMode="numeric"
+            className={`w-full px-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${soDigitos(cpfNova).length === 11 && !cpfValido(cpfNova) ? 'border-red-400' : 'border-gray-300'}`} />
+              {soDigitos(cpfNova).length === 11 && !cpfValido(cpfNova) && <p className="mt-1 text-xs text-red-600">CPF inválido.</p>}
+              <p className="mt-1 text-xs text-gray-500">Razão social = nome completo do profissional. A conta terá uma clínica (o consultório).</p>
+            </div> :
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               CNPJ *
@@ -539,6 +577,7 @@ export function OperadorasPage({
                   Receita Federal
                 </p>}
           </div>
+          }
 
           <Input label="Nome da Operadora *" value={formData.nome} onChange={(e) => setFormData({
           ...formData,

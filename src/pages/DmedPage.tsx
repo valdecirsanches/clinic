@@ -123,7 +123,38 @@ async function baixar(resposta: Response, nomePadrao: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export function DmedPage() {
+/** Conta de profissional autônomo (CPF): DMED não se aplica — é o Receita Saúde. */
+function AvisoReceitaSaude() {
+  return (
+    <div className="mx-auto max-w-2xl space-y-4 p-6" data-testid="dmed-conta-pf">
+      <h1 className="text-2xl font-bold text-gray-900">DMED não se aplica à sua conta</h1>
+      <p className="text-gray-700">
+        A DMED é entregue por clínicas e consultórios com CNPJ. Como profissional de saúde que atende como pessoa física (CPF),
+        a sua obrigação é emitir os recibos dos pacientes pelo <strong>Receita Saúde</strong>, o recibo eletrônico da Receita Federal,
+        obrigatório desde janeiro de 2025.
+      </p>
+      <p className="text-gray-700">
+        Os recibos emitidos lá entram sozinhos na declaração pré-preenchida dos pacientes e na sua (Carnê-Leão).
+      </p>
+      <a
+        href="https://www.gov.br/receitafederal/pt-br/assuntos/orientacao-tributaria/auditoria-fiscal/conformidade/perguntas-e-respostas-receita-saude"
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">
+        
+        Orientações do Receita Saúde (Receita Federal)
+      </a>
+      <p className="text-sm text-gray-500">Se a conta for convertida para CNPJ (em Clínicas), a DMED volta a aparecer aqui.</p>
+    </div>);
+
+}
+
+export function DmedPage({ contaPF = false }: {contaPF?: boolean;} = {}) {
+  if (contaPF) return <AvisoReceitaSaude />;
+  return <DmedGerador />;
+}
+
+function DmedGerador() {
   const { sessao } = useAuth();
   const clinicaId = sessao?.clinicaAtual?.id || '';
   const anoMax = new Date().getFullYear();
