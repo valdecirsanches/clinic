@@ -1,3 +1,4 @@
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { useCallback, useEffect, useState } from 'react';
 import { API_BASE_URL } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
@@ -89,7 +90,7 @@ export function useAssinatura(clinicaId?: string): UseAssinaturaResult {
       setFaturas([]);
       return;
     }
-    setCarregando(true);
+    if (!emRevalidacao()) setCarregando(true); // recarga automática: sem piscar
     setErro(null);
     try {
       const [resServicos, resPrevia, resFaturas, resPagamento] = await Promise.all([

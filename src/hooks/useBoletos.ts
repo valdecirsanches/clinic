@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { Parcela, StatusParcela } from '../types';
 import { API_BASE_URL } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
@@ -24,7 +25,7 @@ export function useBoletos(clinicaId: string): UseBoletosReturn {
   const [error, setError] = useState<string | null>(null);
   const carregarBoletos = useCallback(async () => {
     if (!clinicaId) return;
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       // Reutiliza o endpoint de parcelas, mas busca todas da clínica

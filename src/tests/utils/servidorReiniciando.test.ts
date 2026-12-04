@@ -116,3 +116,33 @@ describe('chamadas enquanto o servidor reinicia', () => {
     expect(eventos.filter((e) => e === 'servidor-reiniciando')).toHaveLength(1);
   });
 });
+
+describe('falsos alarmes de reinício (tela piscando)', () => {
+  const eventos: string[] = [];
+  beforeEach(() => {
+    eventos.length = 0;
+    (window as any).dispatchEvent = (e: Event) => {eventos.push(e.type);return true;};
+  });
+
+  it('502 em JSON vindo da própria API (WAHA/SMS fora) não é reinício', async () => {
+    const { f, chamadas } = fetchFalso([() => json(502, { error: 'WAHA não respondeu' })], () => true);
+    const r = await buscarEsperandoServidor(f, `${API}/api/whatsapp/status`, undefined, 'GET', `${API}/api/whatsapp/status`);
+    expect(r.status).toBe(502);
+    expect(chamadas).toHaveLength(1);
+    expect(eventos).toEqual([]);
+  });
+
+  it('503 em JSON que não é "reiniciando" não é reinício', async () => {
+    const { f } = fetchFalso([() => json(503, { error: 'SMS indisponível' })], () => true);
+    const r = await buscarEsperandoServidor(f, `${API}/api/sms/x`, undefined, 'GET', `${API}/api/sms/x`);
+    expect(r.status).toBe(503);
+    expect(eventos).toEqual([]);
+  });
+
+  it('GET que falha com o servidor no ar repete uma vez, sem aviso nem recarga geral', async () => {
+    const { f, chamadas } = fetchFalso([recusada, recusada], () => true);
+    await expect(buscarEsperandoServidor(f, `${API}/api/a`, undefined, 'GET', `${API}/api/a`)).rejects.toThrow('Failed to fetch');
+    expect(chamadas).toHaveLength(2);
+    expect(eventos).toEqual([]);
+  });
+});

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { API_BASE_URL } from '../config/api';
 import { Convenio, PlanoSaude } from '../types';
 import { invalidarCachePlanos } from './usePlanosSaude';
@@ -31,7 +32,7 @@ export function useConvenios(clinicaId: string) {
       return;
     }
     carregandoRef.current = true;
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       const response = await fetch(`${API_BASE_URL}/api/convenios?clinicaId=${clinicaId}`);

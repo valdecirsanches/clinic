@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { Operadora } from '../types';
 import { API_BASE_URL, isMagicPatterns } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
@@ -12,6 +13,7 @@ export function useOperadoras() {
       setLoading(false);
       return;
     }
+    const silencioso = emRevalidacao();
     try {
       console.log('📋 Carregando operadoras via API');
       const response = await fetch(`${API_BASE_URL}/api/operadoras`);
@@ -23,7 +25,9 @@ export function useOperadoras() {
       setOperadoras(data as Operadora[]);
     } catch (error) {
       console.error('❌ Erro ao carregar operadoras via API:', error);
-      setOperadoras([]);
+      // falha numa recarga automática: mantém a lista (vazia leva o admin
+      // para a tela de Clínicas e a tela "pisca")
+      if (!silencioso) setOperadoras([]);
     } finally {
       setLoading(false);
     }

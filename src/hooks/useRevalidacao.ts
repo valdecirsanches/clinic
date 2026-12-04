@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { revalidarEmSilencio } from '../utils/revalidacaoSilenciosa';
 
 /**
  * REVALIDAÇÃO DE DADOS ENTRE TERMINAIS.
@@ -39,7 +40,7 @@ opcoes?: {
 
     const executar = () => {
       if (document.visibilityState === 'hidden') return;
-      Promise.resolve(recarregarRef.current()).catch(() => {
+      Promise.resolve(revalidarEmSilencio(() => recarregarRef.current())).catch(() => {
 
         /* falha de rede é tratada por quem carrega */});
     };

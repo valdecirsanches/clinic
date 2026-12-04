@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { Procedimento, TipoConsulta } from '../types';
 import { API_BASE_URL } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
@@ -12,7 +13,7 @@ export function useProcedimentos(clinicaId?: string) {
       return;
     }
     try {
-      setLoading(true);
+      if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
       setError(null);
       console.log('📋 Carregando procedimentos via API:', clinicaId);
       const response = await fetch(`${API_BASE_URL}/api/procedimentos?clinicaId=${clinicaId}`);

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { Parcela, StatusParcela } from '../types';
 import { API_BASE_URL } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
@@ -35,7 +36,7 @@ export function useFinanceiro(clinicaId: string, pacienteId?: string): UseFinanc
   const [error, setError] = useState<string | null>(null);
   const carregarParcelas = useCallback(async () => {
     if (!clinicaId || !pacienteId) return;
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       const response = await fetch(`${API_BASE_URL}/api/parcelas?clinicaId=${clinicaId}&pacienteId=${pacienteId}`);

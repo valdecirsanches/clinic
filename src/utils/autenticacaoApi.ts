@@ -147,8 +147,21 @@ export function aguardarServidor(fetchOriginal: typeof fetch): Promise<boolean> 
 
 /** A resposta é o 503 que a API dá enquanto inicia/encerra? */
 async function ehRespostaDeReinicio(resposta: Response): Promise<boolean> {
+  if (!STATUS_ORIGEM_FORA.has(resposta.status) && resposta.status !== 503) return false;
+  // Resposta em JSON veio da própria API (ex.: 502 "WAHA não respondeu", 503
+  // "SMS indisponível"): o servidor está no ar. Só o 503 "reiniciando" conta.
+  // A página de erro do proxy/Cloudflare é HTML.
+  const tipo = resposta.headers.get('content-type') || '';
+  if (tipo.includes('application/json')) {
+    if (resposta.status !== 503) return false;
+    try {
+      const corpo = await resposta.clone().json();
+      return corpo?.codigo === 'SERVIDOR_REINICIANDO';
+    } catch {
+      return false;
+    }
+  }
   if (STATUS_ORIGEM_FORA.has(resposta.status)) return true;
-  if (resposta.status !== 503) return false;
   try {
     const corpo = await resposta.clone().json();
     return corpo?.codigo === 'SERVIDOR_REINICIANDO';
@@ -182,17 +195,24 @@ init: RequestInit | undefined,
 metodo: string,
 url: string)
 : Promise<Response> {
-  const leitura = metodo === 'GET' || metodo === 'HEAD';
   const ignorar = /\/api\/(sse|health)(\/|\?|$)/.test(url) || !podeReenviar(input, init);
+  const leitura = metodo === 'GET' || metodo === 'HEAD';
+  let jaRepetiu = false;
   for (;;) {
     let resposta: Response;
     try {
       resposta = await fetchOriginal(input as any, init);
     } catch (err: any) {
       if (err?.name === 'AbortError' || ignorar || abortada(init)) throw err;
-      // Gravação: só repete se o servidor estiver mesmo fora (a chamada não
-      // chegou). Se ele responde, a falha foi outra — não arrisca duplicar.
-      if (!leitura && (await servidorPronto(fetchOriginal))) throw err;
+      // Só trata como reinício se o servidor estiver mesmo fora. Se ele
+      // responde, a falha foi deste pedido (rede, proxy, CORS): leitura tenta
+      // mais uma vez em silêncio; gravação não (evita gravar 2 vezes). Nada
+      // de aviso "Atualizando o sistema" nem de recarregar todas as telas.
+      if (await servidorPronto(fetchOriginal)) {
+        if (!leitura || jaRepetiu) throw err;
+        jaRepetiu = true;
+        continue;
+      }
       const voltou = await aguardarServidor(fetchOriginal);
       if (!voltou || abortada(init)) throw err;
       continue;

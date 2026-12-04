@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { API_BASE_URL } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
 export interface BancoConfig {
@@ -142,7 +143,7 @@ export function useBancosConfig(clinicaId: string) {
   const [error, setError] = useState<string | null>(null);
   const carregarConfigs = useCallback(async () => {
     if (!clinicaId) return;
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       const response = await fetch(`${API_BASE_URL}/api/configuracoes-banco?clinicaId=${clinicaId}`);

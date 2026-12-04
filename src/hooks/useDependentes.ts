@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { API_BASE_URL } from '../config/api';
 import { Dependente } from '../types';
 import { useRevalidacao } from './useRevalidacao';
@@ -21,7 +22,7 @@ export function useDependentes(clinicaId?: string, titularId?: string) {
       setDependentes([]);
       return;
     }
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       const parametros = new URLSearchParams({

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { API_BASE_URL } from '../config/api';
 import { EmpresaConveniada } from '../types';
 import { useRevalidacao } from './useRevalidacao';
@@ -60,7 +61,7 @@ export function useEmpresasConveniadas(clinicaId: string) {
       return;
     }
     carregandoRef.current = true;
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       console.log(`🔄 [useEmpresasConveniadas] Carregando empresas para ${clinicaId}...`);

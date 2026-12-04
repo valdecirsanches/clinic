@@ -2,6 +2,16 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.8.7",
+      "data": "2026-12-03",
+      "itens": [
+        "Corrigida a tela piscando de tempo em tempo. Quando o WhatsApp (WAHA/Evolution) ou o SMS não respondiam, o app achava que o servidor estava reiniciando: mostrava \"Atualizando o sistema\" e recarregava todas as telas, várias vezes seguidas.",
+        "Agora só conta como reinício quando o servidor está mesmo fora do ar.",
+        "As atualizações automáticas das listas (pacientes, cobranças, documentos, convênios e outras) trocam os dados sem mostrar \"Carregando\" e sem a lista sumir.",
+        "Uma falha momentânea ao atualizar a lista de clínicas não leva mais o administrador para a tela de Clínicas."
+      ]
+    },
+    {
       "versao": "2.8.6",
       "data": "2026-12-03",
       "itens": [

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { API_BASE_URL } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
 
@@ -120,7 +121,7 @@ export function usePacientes(clinicaId: string | undefined) {
     carregandoRef.current = true;
     ultimaRequisicaoRef.current = chaveRequisicao;
     try {
-      setLoading(true);
+      if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
       console.log(`📋 [usePacientes] Carregando: ${clinicaId} (página ${page}, limite ${limit}, busca: "${search}")`);
       const params = new URLSearchParams({
         clinicaId,

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { revalidarEmSilencio } from '../utils/revalidacaoSilenciosa';
 
 /**
  * Smart polling hook — Phase 3 performance optimization.
@@ -49,7 +50,7 @@ export function useSmartPolling(callback: () => void | Promise<void>, intervalMs
     let intervalId: ReturnType<typeof setInterval> | null = null;
     const fire = () => {
       try {
-        callbackRef.current();
+        revalidarEmSilencio(() => callbackRef.current());
       } catch {
 
 

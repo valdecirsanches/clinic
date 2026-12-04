@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { Clinica } from '../types';
 import { API_BASE_URL, isMagicPatterns } from '../config/api';
 import { useRevalidacao } from './useRevalidacao';
@@ -12,6 +13,7 @@ export function useClinicas(operadoraId?: string) {
       setLoading(false);
       return;
     }
+    const silencioso = emRevalidacao();
     try {
       console.log('📋 [useClinicas] Carregando clínicas da operadora:', operadoraId);
       const url = `${API_BASE_URL}/api/clinicas?operadoraId=${operadoraId}`;
@@ -24,7 +26,9 @@ export function useClinicas(operadoraId?: string) {
       setClinicas(data as Clinica[]);
     } catch (error) {
       console.error('❌ [useClinicas] Erro ao carregar clínicas:', error);
-      setClinicas([]);
+      // falha numa recarga automática: mantém a lista (vazia leva o admin
+      // para a tela de Clínicas e a tela "pisca")
+      if (!silencioso) setClinicas([]);
     } finally {
       setLoading(false);
     }

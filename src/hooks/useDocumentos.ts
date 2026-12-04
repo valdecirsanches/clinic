@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emRevalidacao } from '../utils/revalidacaoSilenciosa';
 import { API_BASE_URL } from '../config/api';
 import { urlComToken } from '../utils/autenticacaoApi';
 import { useRevalidacao } from './useRevalidacao';
@@ -39,7 +40,7 @@ export function useDocumentos(clinicaId: string, pacienteId?: string) {
       console.warn('📄 [useDocumentos] clinicaId vazio — não carregando');
       return;
     }
-    setLoading(true);
+    if (!emRevalidacao()) setLoading(true); // recarga automática: sem piscar
     setError(null);
     try {
       let url = `${API_BASE_URL}/api/documentos?clinicaId=${clinicaId}`;
