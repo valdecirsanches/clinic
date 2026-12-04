@@ -87,11 +87,17 @@ const celularValido = (c: string) => /^\d{2}9\d{8}$/.test(digitos(c));
 const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] || '';
 
 async function chamar(caminho: string, corpo?: unknown) {
-  const r = await fetch(`${API_BASE_URL}/api/auth/${caminho}`, corpo === undefined ? undefined : {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(corpo)
-  });
+  let r: Response;
+  try {
+    r = await fetch(`${API_BASE_URL}/api/auth/${caminho}`, corpo === undefined ? undefined : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo)
+    });
+  } catch {
+    // "Failed to fetch": o pedido não teve resposta (rede, proxy ou servidor)
+    throw new Error('O servidor não respondeu. Confira a internet e tente de novo em instantes.');
+  }
   const dados = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e: any = new Error(dados.error || 'Algo não deu certo. Tente de novo.');

@@ -141,11 +141,48 @@ function transporteEmail() {
     port: porta,
     secure: seguro,
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } : undefined,
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000
+    // Hospedagens com cPanel costumam usar o certificado do servidor (outro
+    // nome): SMTP_IGNORAR_CERTIFICADO=1 aceita mesmo assim (a conexão segue cifrada)
+    tls: ligado('SMTP_IGNORAR_CERTIFICADO', false) ? { rejectUnauthorized: false } : undefined,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000
   });
   return transporte;
+}
+
+function comPrazo(promessa, ms) {
+  let t;
+  return Promise.race([
+  promessa,
+  new Promise((_, falha) => {t = setTimeout(() => falha(Object.assign(new Error(`sem resposta do servidor de e-mail em ${ms / 1000} s`), { code: 'ETIMEDOUT' })), ms);})]
+  ).finally(() => clearTimeout(t));
+}
+
+/** Erro do SMTP em português, com a dica do que ajustar no .env.local */
+function explicarErroSmtp(err) {
+  const msg = String(err && err.message || err);
+  const code = err && (err.code || err.responseCode);
+  if (/altnames|self.signed|certificate|CERT_/i.test(msg)) return `${msg} → o certificado do servidor de e-mail não confere com ${process.env.SMTP_HOST}. Use o host que aparece no certificado ou defina SMTP_IGNORAR_CERTIFICADO=1.`;
+  if (code === 'EAUTH' || /535|authentication|auth/i.test(msg)) return `${msg} → usuário ou senha do SMTP recusados (SMTP_USER / SMTP_PASS).`;
+  if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || code === 'ESOCKET' || code === 'ECONNECTION') return `${msg} → o servidor não conseguiu conectar em ${process.env.SMTP_HOST}:${process.env.SMTP_PORT || 587}. Confira o host/porta e se o firewall libera a saída (tente 465 com SMTP_SECURE=1).`;
+  if (/wrong version number|ssl3_get_record/i.test(msg)) return `${msg} → porta e SMTP_SECURE não combinam: 587 usa SMTP_SECURE=0; 465 usa SMTP_SECURE=1.`;
+  if (/sender|from|553|550|relay/i.test(msg)) return `${msg} → o remetente (SMTP_FROM) não é aceito; use o mesmo e-mail do SMTP_USER.`;
+  return msg;
+}
+
+/** Diagnóstico: conecta, autentica e (se pedir) manda um e-mail de teste. */
+async function testarEmail(destino) {
+  const t = transporteEmail();
+  await comPrazo(t.verify(), 20000);
+  if (destino) {
+    await comPrazo(t.sendMail({
+      from: String(process.env.SMTP_FROM || process.env.SMTP_USER || '').trim() || undefined,
+      to: destino,
+      subject: `Teste de e-mail do ${nomeDoSistema()}`,
+      text: 'Se você recebeu esta mensagem, o envio de e-mails do cadastro está funcionando.'
+    }), 25000);
+  }
 }
 
 async function enviarEmail(email, codigo) {
@@ -162,18 +199,20 @@ async function enviarEmail(email, codigo) {
     <p style="color:#6b7280;font-size:14px">O código vale por 10 minutos. Se você não pediu este código, pode ignorar este e-mail.</p>
   </div>`;
   try {
-    await transporteEmail().sendMail({
+    await comPrazo(transporteEmail().sendMail({
       from: de ? de.includes('<') ? de : `"${sistema}" <${de}>` : undefined,
       to: email,
       subject: `${codigo} é o seu código de confirmação do ${sistema}`,
       text: texto,
       html
-    });
+    }), 25000);
   } catch (err) {
     if (err.status) throw err;
-    console.error(`📧 ❌ [cadastro] Falha ao enviar e-mail para ${mascararEmail(email)}:`, err.message);
+    console.error(`📧 ❌ [cadastro] Falha ao enviar e-mail para ${mascararEmail(email)}: ${explicarErroSmtp(err)}`);
     transporte = null; // reabre a conexão na próxima tentativa
-    throw erro(502, 'Não conseguimos enviar o e-mail agora. Confira o endereço e tente de novo em instantes.', 'EMAIL_FALHOU');
+    // 422 (e não 502): um 502 da origem vira a página de erro do Cloudflare e o
+    // navegador só mostra "Failed to fetch".
+    throw erro(422, 'Não conseguimos enviar o e-mail agora. Confira o endereço e tente de novo em instantes.', 'EMAIL_FALHOU');
   }
 }
 
@@ -237,7 +276,7 @@ async function enviarCelular(numero, codigo, preferido) {
     }
   }
   console.error(`📱 ❌ [cadastro] Código não enviado para ${mascararCelular(numero)}: ${falhas.join(' | ')}`);
-  throw erro(502,
+  throw erro(422,
   'Não conseguimos enviar o código para este celular agora. Confira o número e tente de novo em instantes.',
   'CELULAR_FALHOU');
 }
@@ -374,6 +413,8 @@ async function consumir(ids) {
 
 module.exports = {
   emailConfigurado,
+  testarEmail,
+  explicarErroSmtp,
   configuracao,
   enviarCodigo,
   confirmarCodigo,
