@@ -43,10 +43,23 @@ function ligado(nome, padrao = true) {
 }
 
 /** O que a tela precisa saber para montar as etapas */
+// Sem SMTP no .env.local não há como mandar o código por e-mail: em vez de
+// travar o cadastro ("o envio de e-mails não está configurado"), a etapa do
+// e-mail é pulada e a conta segue protegida pela confirmação do celular.
+let avisouSemSmtp = false;
+function emailConfigurado() {
+  const ok = Boolean(String(process.env.SMTP_HOST || '').trim());
+  if (!ok && !avisouSemSmtp && ligado('CADASTRO_CONFIRMAR_EMAIL')) {
+    avisouSemSmtp = true;
+    console.warn('📧 ⚠️ [cadastro] SMTP_HOST não definido no .env.local: a confirmação do e-mail no cadastro fica desligada até o SMTP ser configurado.');
+  }
+  return ok;
+}
+
 function configuracao() {
   const canal = String(process.env.CADASTRO_CELULAR_CANAL || 'auto').trim().toLowerCase();
   return {
-    confirmarEmail: ligado('CADASTRO_CONFIRMAR_EMAIL'),
+    confirmarEmail: ligado('CADASTRO_CONFIRMAR_EMAIL') && emailConfigurado(),
     confirmarCelular: ligado('CADASTRO_CONFIRMAR_CELULAR'),
     canalCelular: ['whatsapp', 'sms'].includes(canal) ? canal : 'auto'
   };
@@ -359,6 +372,7 @@ async function consumir(ids) {
 }
 
 module.exports = {
+  emailConfigurado,
   configuracao,
   enviarCodigo,
   confirmarCodigo,

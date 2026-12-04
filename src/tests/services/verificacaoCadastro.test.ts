@@ -12,6 +12,7 @@ afterEach(() => {
   delete process.env.CADASTRO_CONFIRMAR_EMAIL;
   delete process.env.CADASTRO_CONFIRMAR_CELULAR;
   delete process.env.CADASTRO_CELULAR_CANAL;
+  delete process.env.SMTP_HOST;
 });
 
 describe('normalização', () => {
@@ -37,8 +38,15 @@ describe('normalização', () => {
 });
 
 describe('configuracao (.env.local)', () => {
-  it('padrão: confirma e-mail e celular, canal automático', () => {
+  it('padrão (com SMTP): confirma e-mail e celular, canal automático', () => {
+    process.env.SMTP_HOST = 'smtp.exemplo.com';
     expect(v.configuracao()).toEqual({ confirmarEmail: true, confirmarCelular: true, canalCelular: 'auto' });
+  });
+
+  it('sem SMTP configurado, pula a confirmação do e-mail em vez de travar o cadastro', async () => {
+    expect(v.configuracao()).toEqual({ confirmarEmail: false, confirmarCelular: true, canalCelular: 'auto' });
+    // e a criação da conta não exige o comprovante do e-mail
+    await expect(v.exigirComprovante('email', 'maria@clinica.com.br', undefined)).resolves.toMatchObject({ confirmado: false });
   });
 
   it('desliga cada confirmação e escolhe o canal', () => {

@@ -2,6 +2,14 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.9.1",
+      "data": "2026-12-04",
+      "itens": [
+        "Criar conta não trava mais com a mensagem \"O envio de e-mails ainda não está configurado\". Se o servidor não tem e-mail (SMTP) configurado, a etapa de confirmar o e-mail é pulada sozinha, e o celular continua sendo confirmado pelo código no WhatsApp ou SMS.",
+        "Quando o SMTP for configurado no servidor, a confirmação do e-mail volta a ser pedida automaticamente."
+      ]
+    },
+    {
       "versao": "2.9.0",
       "data": "2026-12-04",
       "itens": [
