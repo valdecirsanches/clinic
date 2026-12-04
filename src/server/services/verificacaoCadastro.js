@@ -131,7 +131,8 @@ function transporteEmail() {
   try {
     nodemailer = require('nodemailer');
   } catch (e) {
-    throw erro(503, 'O envio de e-mails não está instalado neste servidor (rode "npm run instalar"). Avise o suporte.', 'EMAIL_NAO_CONFIGURADO');
+    console.error('📧 ❌ [cadastro] Pacote "nodemailer" ausente: rode "npm install" dentro da pasta server e reinicie (pm2 reload all).');
+    throw erro(503, 'O envio de e-mails não está instalado neste servidor (falta rodar "npm install" na pasta server). Avise o suporte.', 'EMAIL_NAO_CONFIGURADO');
   }
   const porta = Number(process.env.SMTP_PORT) || 587;
   const seguro = process.env.SMTP_SECURE ? ligado('SMTP_SECURE', false) : porta === 465;
