@@ -1,0 +1,13 @@
+**
+!src/**
+src/node_modules
+src/dist
+src/server
+# as telas usam o texto da ajuda que fica junto do servidor
+!src/server/ajuda/ajudaTelas.json
+src/tests
+src/**/*.png
+!src/public/**
+**/.env
+**/.env.*
+!**/.env.example

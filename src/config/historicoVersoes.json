@@ -2,6 +2,13 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.10.1",
+      "data": "2026-12-17",
+      "itens": [
+        "Para o suporte: o EasyClin pode rodar em Docker no servidor, como alternativa ao PM2. O comando \"docker compose up -d --build\" sobe a API (porta 5171) e as telas (porta 5173). O banco continua no servidor e o passo a passo está em docker/README.md."
+      ]
+    },
+    {
       "versao": "2.10.0",
       "data": "2026-12-17",
       "itens": [

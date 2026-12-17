@@ -1,0 +1,11 @@
+**
+!src/server/**
+!src/config/historicoVersoes.json
+src/server/node_modules
+src/server/uploads
+src/server/downloads
+src/server/data
+src/server/importacao
+**/.env
+**/.env.*
+!**/.env.example

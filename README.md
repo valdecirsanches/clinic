@@ -25,6 +25,8 @@ No primeiro início com banco vazio, o servidor cria só o super administrador
 - Front: `npm run build` e servir `src/dist` (devolvendo `index.html` em qualquer rota).
 - API: `node src/server/start-server.js` com PM2/systemd, atrás de HTTPS.
 - Variáveis em `src/.env.example` (banco, autenticação, links assinados de arquivos).
+- **Docker** (alternativa ao PM2): `docker compose up -d --build` sobe a API (porta 5171) e as
+  telas com nginx (porta 5173); o MySQL continua no servidor. Passo a passo em `docker/README.md`.
 
 ## DMED (Receita Federal)
 
