@@ -762,6 +762,8 @@ app.use('/api/documentos', documentosRoutes);
 console.log('   ✅ /api/documentos');
 
 app.use('/api/financeiro', financeiroRoutes);
+// ⭐ Prazo e multa de cancelamento (por clínica; usado também pelo robô do WhatsApp)
+app.use('/api/politica-cancelamento', require(path.join(SERVER_DIR, 'routes/politicaCancelamento')));
 console.log('   ✅ /api/financeiro');
 
 app.use('/api/parcelas', parcelasRoutes);

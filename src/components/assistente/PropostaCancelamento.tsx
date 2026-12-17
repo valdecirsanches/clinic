@@ -39,6 +39,9 @@ export function PropostaCancelamento({ consultas, motivoInicial, concluida, ocup
                 <span className="capitalize">{c.rotulo}</span> às {c.horario}
                 {c.profissional && ` · ${c.profissional}`}
               </span>
+              {c.multa &&
+            <span className="mt-0.5 block text-xs font-medium text-amber-700" data-testid="aviso-multa">⚠️ {c.multa}</span>
+            }
             </span>
           </label>
         )}

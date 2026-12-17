@@ -3,6 +3,7 @@
 // VERSÃO: 9.8.0 - 2026-03-05
 
 const express = require('express');
+const multaWhatsapp = require('../services/multaWhatsapp');
 const router = express.Router();
 
 const shared = require('./whatsapp-shared');
@@ -1848,8 +1849,24 @@ router.post('/webhook', async (req, res) => {
 
     // PASSO 3: Se há consulta pendente, processa confirmação/cancelamento
     const isComandoMenu = ['AJUDA', 'OI', 'OLA', 'OLÁ', 'MENU', 'BOM DIA', 'BOA TARDE', 'BOA NOITE', 'HELLO', 'HI'].includes(textoUpper);
-    const isRespostaConfirmacao = matchConfirmacao(text);
-    const isRespostaCancelamento = matchCancelamento(text);
+    // ⭐ Resposta ao aviso de multa fora do prazo: SIM = cancelar mesmo assim,
+    //    NÃO = manter. Tem prioridade sobre confirmar/cancelar ("SIM" aqui não é
+    //    "confirmo presença").
+    const respostaMulta = consultaParaProcessar ? await multaWhatsapp.respostaAoAviso(dbParaUpdate, consultaParaProcessar.id, text) : null;
+    if (respostaMulta && respostaMulta.acao === 'manter') {
+      await multaWhatsapp.limparPendente(dbParaUpdate, consultaParaProcessar.id);
+      const nomeManter = await resolverNomePaciente(dbParaUpdate, consultaParaProcessar, pacienteNome);
+      const msgMantida = multaWhatsapp.mensagemMantida(consultaParaProcessar, nomeManter);
+      await enviarMensagemRobusta(serverUrl, wahaApiKey, from, msgMantida, sessionId);
+      await fecharMensagensPendentes(clinicaIdParaUpdate, from);
+      await salvarMensagemHistorico(clinicaIdParaUpdate, consultaParaProcessar.pacienteId || pacienteId, nomeManter, 'enviada', msgMantida, 'enviada', from, consultaParaProcessar.id);
+      cooldownConfirmacao.set(chaveDialogo, { timestamp: Date.now(), consultaId: consultaParaProcessar.id, acao: 'mantida' });
+      console.log(`💸 [multa-whatsapp] Paciente manteve a consulta ${consultaParaProcessar.id} após o aviso de multa`);
+      console.log(`📅📅📅 ======================================== FIM\n`);
+      return;
+    }
+    const isRespostaConfirmacao = respostaMulta ? false : matchConfirmacao(text);
+    const isRespostaCancelamento = respostaMulta ? true : matchCancelamento(text);
 
     // ⭐⭐⭐ DIAGNÓSTICO v23.0: Log detalhado para debug de confirmação ⭐⭐⭐
     console.log(`📅 [DIAG v23.0] === DECISÃO DE CONFIRMAÇÃO ===`);
@@ -1974,6 +1991,19 @@ router.post('/webhook', async (req, res) => {
 
       if (isRespostaCancelamento) {
         console.log(`📅 ❌ Paciente CANCELOU a consulta ${consultaParaProcessar.id}`);
+        // ⭐ Multa fora do prazo: antes de cancelar, avisa o valor e pede SIM/NÃO
+        const portaoMulta = await multaWhatsapp.antesDeCancelar({
+          db: dbParaUpdate, consulta: consultaParaProcessar, nome: nomePacienteCorreto, aceita: respostaMulta && respostaMulta.acao === 'cancelar' ? respostaMulta : null,
+          enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          salvarPendente: async (m) => {
+            await fecharMensagensPendentes(clinicaIdParaUpdate, from);
+            await salvarMensagemHistorico(clinicaIdParaUpdate, pacienteIdCorreto, nomePacienteCorreto, 'enviada', m, 'pendente', from, consultaParaProcessar.id);
+          }
+        });
+        if (portaoMulta.parar) {
+          console.log(`📅📅📅 ======================================== FIM (aguardando SIM/NÃO da multa)\n`);
+          return;
+        }
         const agora = new Date().toISOString();
         const cancelBR1 = agoraCancelamentoBR();
         // Status gravado SÓ com colunas garantidas (nunca falha por coluna ausente).
@@ -2027,7 +2057,8 @@ router.post('/webhook', async (req, res) => {
         console.log(`📩 [FIX v10.9.7] Motivo aguardado com chaves: ${chaveDialogo} e ${clinicaId}_9_${ultimos9}`);
 
         const refConsultaCancel = consultaParaProcessar.id ? `CON-${consultaParaProcessar.id.replace(/-/g, '').substring(0, 8).toUpperCase()}` : '';
-        const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaParaProcessar.horario}\n👨‍⚕️ ${profNome}${refConsultaCancel ? `\n🔖 *Ref:* ${refConsultaCancel}` : ''}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
+        const linhaMulta = await multaWhatsapp.depoisDeCancelar({ db: dbParaUpdate, consulta: consultaParaProcessar, portao: portaoMulta });
+        const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaParaProcessar.horario}\n👨‍⚕️ ${profNome}${refConsultaCancel ? `\n🔖 *Ref:* ${refConsultaCancel}` : ''}${linhaMulta}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
         await enviarMensagemRobusta(serverUrl, wahaApiKey, from, msgCancelamento, sessionId);
         // ⭐⭐⭐ FIX v11.0: Fecha pendentes anteriores ANTES de salvar nova pendente ⭐⭐⭐
         await fecharMensagensPendentes(clinicaIdParaUpdate, from);
@@ -2210,6 +2241,20 @@ router.post('/webhook', async (req, res) => {
         // ⭐⭐⭐ FIX v17.1: Se já confirmada MAS paciente quer CANCELAR, permite cancelamento! ⭐⭐⭐
         if (jaConfirmada && consultaJaConfirmada.status === 'confirmada' && (isRespostaCancelamento || matchCancelamento(text))) {
           console.log(`📅 [FIX v17.1] ⚠️ Consulta já confirmada mas paciente quer CANCELAR → processando cancelamento!`);
+
+        // ⭐ Multa fora do prazo: antes de cancelar, avisa o valor e pede SIM/NÃO
+        const portaoMultaV17 = await multaWhatsapp.antesDeCancelar({
+          db: dbParaUpdateV10, consulta: consultaJaConfirmada, nome: (consultaJaConfirmada.pacienteNome || pacienteNome), aceita: null,
+          enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          salvarPendente: async (m) => {
+            await fecharMensagensPendentes(clinicaIdParaUpdateV10, from);
+            await salvarMensagemHistorico(clinicaIdParaUpdateV10, (consultaJaConfirmada.pacienteId || pacienteId), (consultaJaConfirmada.pacienteNome || pacienteNome), 'enviada', m, 'pendente', from, consultaJaConfirmada.id);
+          }
+        });
+        if (portaoMultaV17.parar) {
+          console.log(`📅📅📅 ======================================== FIM (aguardando SIM/NÃO da multa)\n`);
+          return;
+        }
           const agora = new Date().toISOString();
           const cancelBRv17 = agoraCancelamentoBR();
           await new Promise((r) => dbParaUpdateV10.run(
@@ -2237,7 +2282,8 @@ router.post('/webhook', async (req, res) => {
           conversasAguardandoMotivo.set(chaveDialogo, motivoDataV17);
           conversasAguardandoMotivo.set(`${clinicaId}_9_${ultimos9}`, motivoDataV17);
           const refV17Cancel = consultaJaConfirmada.id ? `CON-${consultaJaConfirmada.id.replace(/-/g, '').substring(0, 8).toUpperCase()}` : '';
-          const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaJaConfirmada.horario}\n👨‍⚕️ ${profNome}${refV17Cancel ? `\n🔖 *Ref:* ${refV17Cancel}` : ''}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
+          const linhaMultaV17 = await multaWhatsapp.depoisDeCancelar({ db: dbParaUpdateV10, consulta: consultaJaConfirmada, portao: portaoMultaV17 });
+          const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaJaConfirmada.horario}\n👨‍⚕️ ${profNome}${refV17Cancel ? `\n🔖 *Ref:* ${refV17Cancel}` : ''}${linhaMultaV17}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
           await enviarMensagemRobusta(serverUrl, wahaApiKey, from, msgCancelamento, sessionId);
           await fecharMensagensPendentes(clinicaIdParaUpdateV10, from);
           if (clinicaIdParaUpdateV10 !== clinicaId) await fecharMensagensPendentes(clinicaId, from);
@@ -2326,6 +2372,19 @@ router.post('/webhook', async (req, res) => {
             console.log(`📅📅📅 ======================================== FIM\n`);
             return;
           } else if (isRespostaCancelamento || matchCancelamento(text)) {
+        // ⭐ Multa fora do prazo: antes de cancelar, avisa o valor e pede SIM/NÃO
+        const portaoMultaV10 = await multaWhatsapp.antesDeCancelar({
+          db: dbParaUpdateV10, consulta: consultaJaConfirmada, nome: (consultaJaConfirmada.pacienteNome || pacienteNome), aceita: null,
+          enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          salvarPendente: async (m) => {
+            await fecharMensagensPendentes(clinicaIdParaUpdateV10, from);
+            await salvarMensagemHistorico(clinicaIdParaUpdateV10, (consultaJaConfirmada.pacienteId || pacienteId), (consultaJaConfirmada.pacienteNome || pacienteNome), 'enviada', m, 'pendente', from, consultaJaConfirmada.id);
+          }
+        });
+        if (portaoMultaV10.parar) {
+          console.log(`📅📅📅 ======================================== FIM (aguardando SIM/NÃO da multa)\n`);
+          return;
+        }
             const agora = new Date().toISOString();
             // ⭐ Grava AUTOMATICAMENTE data/hora do cancelamento (fuso do Brasil).
             const cancelBRv10 = agoraCancelamentoBR();
@@ -2380,7 +2439,8 @@ router.post('/webhook', async (req, res) => {
             console.log(`📩 [FIX v10.9.7] Motivo aguardado (v10.9.2) com chaves: ${chaveDialogo} e ${clinicaId}_9_${ultimos9}`);
 
             const refV10Cancel = consultaJaConfirmada.id ? `CON-${consultaJaConfirmada.id.replace(/-/g, '').substring(0, 8).toUpperCase()}` : '';
-            const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaJaConfirmada.horario}\n👨‍⚕️ ${profNome}${refV10Cancel ? `\n🔖 *Ref:* ${refV10Cancel}` : ''}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
+            const linhaMultaV10 = await multaWhatsapp.depoisDeCancelar({ db: dbParaUpdateV10, consulta: consultaJaConfirmada, portao: portaoMultaV10 });
+            const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaJaConfirmada.horario}\n👨‍⚕️ ${profNome}${refV10Cancel ? `\n🔖 *Ref:* ${refV10Cancel}` : ''}${linhaMultaV10}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
             await enviarMensagemRobusta(serverUrl, wahaApiKey, from, msgCancelamento, sessionId);
             await fecharMensagensPendentes(clinicaIdParaUpdateV10, from);
             if (clinicaIdParaUpdateV10 !== clinicaId) await fecharMensagensPendentes(clinicaId, from);
@@ -3053,6 +3113,19 @@ router.post('/webhook', async (req, res) => {
         }
 
         if (isCancelamentoFinal) {
+        // ⭐ Multa fora do prazo: antes de cancelar, avisa o valor e pede SIM/NÃO
+        const portaoMultaSN = await multaWhatsapp.antesDeCancelar({
+          db: db, consulta: consultaUltimoRecurso, nome: (consultaUltimoRecurso.pacienteNome || pacienteNome), aceita: null,
+          enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          salvarPendente: async (m) => {
+            await fecharMensagensPendentes(clinicaId, from);
+            await salvarMensagemHistorico(clinicaId, (consultaUltimoRecurso.pacienteId || pacienteId), (consultaUltimoRecurso.pacienteNome || pacienteNome), 'enviada', m, 'pendente', from, consultaUltimoRecurso.id);
+          }
+        });
+        if (portaoMultaSN.parar) {
+          console.log(`📅📅📅 ======================================== FIM (aguardando SIM/NÃO da multa)\n`);
+          return;
+        }
           const agora = new Date().toISOString();
           const cancelBRsn = agoraCancelamentoBR();
           await new Promise((r) => db.run(
@@ -3100,7 +3173,8 @@ router.post('/webhook', async (req, res) => {
           const motivoData = { consultaId: consultaUltimoRecurso.id, pacienteId: idCorretoSNCancel, pacienteNome: nomeCorretoSNCancel, clinicaId, timestamp: Date.now() };
           conversasAguardandoMotivo.set(chaveDialogo, motivoData);
           conversasAguardandoMotivo.set(`${clinicaId}_9_${ultimos9}`, motivoData);
-          const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaUltimoRecurso.horario}\n👨‍⚕️ ${profNome}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
+          const linhaMultaSN = await multaWhatsapp.depoisDeCancelar({ db, consulta: consultaUltimoRecurso, portao: portaoMultaSN });
+          const msgCancelamento = `❌ *CONSULTA CANCELADA*\n\n📅 ${dataFormatada} às ${consultaUltimoRecurso.horario}\n👨‍⚕️ ${profNome}${linhaMultaSN}\n\n📝 Por favor, informe o *MOTIVO DO CANCELAMENTO*:`;
           await enviarMensagemRobusta(serverUrl, wahaApiKey, from, msgCancelamento, sessionId);
           await fecharMensagensPendentes(clinicaId, from);
           await salvarMensagemHistorico(clinicaId, idCorretoSNCancel, nomeCorretoSNCancel, 'enviada', msgCancelamento, 'pendente', from, consultaUltimoRecurso.id);

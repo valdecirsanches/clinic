@@ -16,6 +16,7 @@
 // caia na MESMA especialidade/categoria solicitada pela clínica.
 
 const express = require('express');
+const multaWhatsapp = require('../services/multaWhatsapp');
 const router = express.Router();
 const { getClinicaDB } = require('../databaseClinica');
 const dbGlobal = require('../databaseGlobal');
@@ -694,14 +695,32 @@ async function processarMensagem(clinicaId, config, mensagem, nomeContato) {
     return;
   }
 
+  // ---------- RESPOSTA AO AVISO DE MULTA (SIM = cancelar / NÃO = manter) ----------
+  let aceitaMulta = null;
+  let consultaDaMulta = null;
+  {
+    const alvo = (await buscarConsultaPorId(clinicaId, envio?.consultaId)) || (pacienteId ? await buscarConsultaPendente(clinicaId, pacienteId) : null);
+    const resp = alvo ? await multaWhatsapp.respostaAoAviso(getClinicaDB(clinicaId), alvo.id, texto) : null;
+    if (resp && resp.acao === 'manter') {
+      await multaWhatsapp.limparPendente(getClinicaDB(clinicaId), alvo.id);
+      await responder(clinicaId, telefone, multaWhatsapp.mensagemMantida(alvo, pacienteNome));
+      console.log(`🟢 [META-IN] 💸 ${pacienteNome} manteve a consulta ${alvo.id} após o aviso de multa`);
+      return;
+    }
+    if (resp && resp.acao === 'cancelar') {
+      aceitaMulta = resp;
+      consultaDaMulta = alvo;
+    }
+  }
+
   // ---------- CONFIRMAR / CANCELAR ----------
-  const confirmou = matchConfirmacao(texto);
-  const cancelou = matchCancelamento(texto);
+  const confirmou = aceitaMulta ? false : matchConfirmacao(texto);
+  const cancelou = aceitaMulta ? true : matchCancelamento(texto);
   if (!confirmou && !cancelou) return;
 
   // ⭐ A consulta vem do REGISTRO DO ENVIO (identificação exata). Só se não
   // houver envio registrado recorremos a "próxima consulta do paciente".
-  let consulta = await buscarConsultaPorId(clinicaId, envio?.consultaId);
+  let consulta = consultaDaMulta || (await buscarConsultaPorId(clinicaId, envio?.consultaId));
 
   // ⭐ Uma consulta já respondida não é reprocessada quando o paciente REPETE a
   // mesma resposta (clique duplicado). Mas DESISTIR depois de confirmar é uma
@@ -766,7 +785,15 @@ async function processarMensagem(clinicaId, config, mensagem, nomeContato) {
   // clicar no botão parece concluir a ação), a consulta ficava intacta e a
   // clínica via "nada aconteceu". A agenda é a informação crítica: cancela-se
   // já, e o motivo é apenas complementado quando ele chegar.
+  // ⭐ Fora do prazo: avisa a multa e pede SIM/NÃO antes de cancelar
+  const portaoMulta = await multaWhatsapp.antesDeCancelar({
+    db: getClinicaDB(clinicaId), consulta, nome: pacienteNome, aceita: aceitaMulta,
+    enviar: (m) => responder(clinicaId, telefone, m)
+  });
+  if (portaoMulta.parar) return;
+
   await cancelarConsulta(clinicaId, consulta.id, 'Cancelado pelo paciente pelo WhatsApp');
+  const linhaMulta = await multaWhatsapp.depoisDeCancelar({ db: getClinicaDB(clinicaId), consulta, portao: portaoMulta, canal: 'WhatsApp oficial' });
   console.log(`🟢 [META-IN] 🚫 Consulta ${consulta.id} CANCELADA por ${pacienteNome}`);
   aguardandoMotivo.set(telefone, { consultaId: consulta.id, quando: Date.now() });
   const quando = [
@@ -778,7 +805,7 @@ async function processarMensagem(clinicaId, config, mensagem, nomeContato) {
   await responder(
     clinicaId,
     telefone,
-    `Sua consulta${quando ? ` de ${quando}` : ''} foi cancelada.\n\nSe puder, responda esta mensagem informando o motivo. Para reagendar ou falar com a clínica, use o botão abaixo.`,
+    `Sua consulta${quando ? ` de ${quando}` : ''} foi cancelada.${linhaMulta}\n\nSe puder, responda esta mensagem informando o motivo. Para reagendar ou falar com a clínica, use o botão abaixo.`,
     // ⭐ Cancelamento é o momento em que o paciente mais precisa de atendimento
     // humano — a resposta leva o botão que abre a conversa livre da clínica.
     true

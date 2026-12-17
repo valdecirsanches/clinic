@@ -21,6 +21,8 @@ interface ConsultaPublica {
   modalidade?: string;
   motivoCancelamento?: string | null;
   clinicaNome?: string | null;
+  /** Desmarcar agora fica fora do prazo da clínica */
+  multa?: {prazoHoras: number;valor: number;texto: string;} | null;
 }
 
 const MOTIVOS = [
@@ -111,7 +113,8 @@ export function ConsultaConfirmacaoPublicaPage() {
           },
           body: JSON.stringify({
             acao,
-            motivo: acao === 'cancelar' ? motivo : undefined
+            motivo: acao === 'cancelar' ? motivo : undefined,
+            aceitaMulta: acao === 'cancelar' && Boolean(consulta?.multa)
           })
         }
       );
@@ -122,6 +125,13 @@ export function ConsultaConfirmacaoPublicaPage() {
         setJaRespondido(true);
         setRespondidoEm(dados.respondidoEm || null);
         setResultado(dados.status);
+        return;
+      }
+      // A política mudou (ou o prazo venceu) enquanto a página estava aberta:
+      // mostra o aviso da multa e deixa a pessoa decidir.
+      if (response.status === 409 && dados?.code === 'MULTA_FORA_DO_PRAZO') {
+        setConsulta((c) => c ? { ...c, multa: dados.multa } : c);
+        setErro('Atenção: ' + dados.multa.texto + ' Se quiser cancelar mesmo assim, toque de novo no botão.');
         return;
       }
       if (!response.ok) {
@@ -260,6 +270,13 @@ export function ConsultaConfirmacaoPublicaPage() {
               </> :
 
           <>
+                {consulta?.multa &&
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert" data-testid="aviso-multa">
+                    <p className="font-semibold">⚠️ Cancelamento fora do prazo</p>
+                    <p className="mt-1">{consulta.multa.texto}</p>
+                    <p className="mt-1 text-xs">Se preferir manter a consulta, toque em “Voltar”.</p>
+                  </div>
+            }
                 <div>
                   <p className="text-sm font-medium text-gray-900">
                     Qual o motivo do cancelamento?
@@ -308,7 +325,7 @@ export function ConsultaConfirmacaoPublicaPage() {
               disabled={enviando}
               className="w-full py-3 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 disabled:opacity-60 transition-colors">
               
-                  {enviando ? 'Enviando...' : 'Confirmar cancelamento'}
+                  {enviando ? 'Enviando...' : consulta?.multa ? 'Cancelar mesmo assim (com multa)' : 'Confirmar cancelamento'}
                 </button>
                 <button
               type="button"

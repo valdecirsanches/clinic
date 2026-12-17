@@ -24,6 +24,7 @@ import { ExamesGratuitosManager } from '../components/ExamesGratuitosManager';
 import { SmsConfig } from '../components/SmsConfig';
 import { WhatsAppMetaConfig } from '../components/WhatsAppMetaConfig';
 import { useToast } from '../hooks/useToast';
+import { PoliticaCancelamentoConfig } from '../components/PoliticaCancelamentoConfig';
 import { useWhatsAppConfig } from '../hooks/useWhatsAppConfig';
 import { useSmsConfig, ConfigSms } from '../hooks/useSmsConfig';
 import {
@@ -174,6 +175,7 @@ _Digite o número da opção desejada._`);
     migracoes: false,
     avaliacao: false,
     aniversario: false,
+    cancelamento: false,
     procedimentos: false
   });
   useEffect(() => {
@@ -637,7 +639,8 @@ _Digite o número da opção desejada._`);
   replace('{especialidade}', 'Cardiologia').
   replace('{duracao}', '30').
   replace('{clinica}', clinicaNome || 'Clínica Exemplo').
-  replace('{ref}', 'CON-A1B2C3D4');
+  replace('{ref}', 'CON-A1B2C3D4').
+  replace('{politicaCancelamento}', 'Desmarcações com menos de 24 horas de antecedência estão sujeitas a multa de R$ 50,00.');
   // Assistente: "abre as configurações do WhatsApp" → abre a seção e rola até ela
   const [secaoParaRolar, setSecaoParaRolar] = useState<string | null>(null);
   const abrirSecaoPedida = useCallback((secao: string) => {
@@ -1026,7 +1029,8 @@ _Digite o número da opção desejada._`);
                     '{especialidade}',
                     '{duracao}',
                     '{clinica}',
-                    '{ref}'].
+                    '{ref}',
+                    '{politicaCancelamento}'].
                     map((v) =>
                     <code
                       key={v}
@@ -1852,6 +1856,28 @@ _Digite o número da opção desejada._`);
         }
 
           {/* SEÇÃO 5A.5: FELICITAÇÃO DE ANIVERSÁRIO */}
+          {/* ⭐ Cancelamento e multa (prazo para desmarcar sem multa) */}
+          <Card>
+            <button
+            data-secao="cancelamento"
+            onClick={() => toggleSection('cancelamento')}
+            className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                  <span className="text-lg">⏰</span>
+                </div>
+                <div className="text-left">
+                  <h2 className="text-xl font-semibold text-gray-900">Cancelamento e multa</h2>
+                  <p className="text-sm text-gray-500">Prazo para o paciente desmarcar sem multa e valor da multa fora do prazo</p>
+                </div>
+              </div>
+              {sectionsExpanded.cancelamento ? <ChevronUpIcon className="w-5 h-5 text-gray-400" /> : <ChevronDownIcon className="w-5 h-5 text-gray-400" />}
+            </button>
+            {sectionsExpanded.cancelamento && clinicaId &&
+          <PoliticaCancelamentoConfig clinicaId={clinicaId} podeEditar={isAdmin} onSucesso={success} onErro={showError} />
+          }
+          </Card>
+
           {isAdmin &&
         <Card>
               <button

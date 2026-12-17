@@ -46,6 +46,7 @@ const APELIDOS = {
 // Seções da tela Configurações que podem ser abertas direto (id: como chamam).
 // ⚠️ Os ids são os mesmos de sectionsExpanded em src/pages/ConfiguracoesPage.tsx.
 const SECOES_CONFIGURACOES = {
+  cancelamento: 'cancelamento, multa, multa de cancelamento, prazo para desmarcar, taxa de cancelamento, política de cancelamento',
   whatsapp: 'conexão do WhatsApp, sessão, QR Code, servidor do WhatsApp, webhook',
   whatsappMeta: 'WhatsApp oficial da Meta',
   sms: 'SMS',

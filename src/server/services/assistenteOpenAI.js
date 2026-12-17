@@ -374,6 +374,7 @@ const ROTULO_TELA = {
 
 // Seções da tela Configurações (ids de sectionsExpanded em ConfiguracoesPage.tsx)
 const ROTULO_SECAO = {
+  cancelamento: 'Cancelamento e multa',
   whatsapp: 'Conexão WhatsApp', whatsappMeta: 'WhatsApp oficial (Meta)', sms: 'SMS', mensagens: 'Configurações de Mensagem',
   menuAjuda: 'Menu de Ajuda WhatsApp', printserver: 'PrintServer / Impressora', biometria: 'Leitor Biométrico',
   bancos: 'Configurações Bancárias', examesGratuitos: 'Exames de Rotina', avaliacao: 'Aba Avaliação no Prontuário',

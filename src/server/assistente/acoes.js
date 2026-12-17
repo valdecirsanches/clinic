@@ -195,6 +195,25 @@ async function consultasPaciente(pedido, ctx) {
   return { tipo: 'consultas_paciente', fala, dados: { pacientes: lista } };
 }
 
+/** Põe em cada consulta o aviso de multa, se cancelar agora estiver fora do prazo. */
+async function marcarMultas(clinicaId, consultas) {
+  try {
+    const { getClinicaDB } = require('../databaseClinica');
+    const politica = require('../services/politicaCancelamento');
+    const db = getClinicaDB(clinicaId);
+    const pol = await politica.lerPolitica(db);
+    if (!pol.ativa) return;
+    for (const c of consultas) {
+      const completa = await new Promise((ok) => db.get('SELECT * FROM consultas WHERE id = ?', [c.id], (e, l) => ok(e ? null : l)));
+      const aval = politica.avaliarCancelamento(pol, completa || c);
+      if (aval.aplica) c.multa = `fora do prazo de ${aval.prazoHoras}h: será lançada ${aval.descricaoMulta} no financeiro do paciente.`;
+    }
+  } catch {
+
+    // sem política: cartão normal
+  }
+}
+
 async function cancelar(pedido, ctx) {
   const { clinicaId, profissionais, agora } = ctx;
   if (!pedido.paciente) return conversa('De qual paciente é a consulta a cancelar?');
@@ -210,12 +229,14 @@ async function cancelar(pedido, ctx) {
     forEach((c) => consultas.push({ ...c, paciente: pac.nome }));
   }
   if (!consultas.length) return conversa(`Não encontrei consulta futura de ${pedido.paciente}${data ? ` em ${A.dataPorExtenso(data)}` : ''}.`);
+  // Fora do prazo da clínica? O cartão já avisa a multa antes de confirmar.
+  await marcarMultas(clinicaId, consultas);
   const c = consultas[0];
   return {
     tipo: 'proposta_cancelamento',
     fala:
     consultas.length === 1 ?
-    `Confirma o cancelamento da consulta de ${c.paciente}, ${c.rotulo} às ${c.horario}${c.profissional ? ` com ${c.profissional}` : ''}?` :
+    `Confirma o cancelamento da consulta de ${c.paciente}, ${c.rotulo} às ${c.horario}${c.profissional ? ` com ${c.profissional}` : ''}?${c.multa ? ` Atenção: ${c.multa}` : ''}` :
     `Encontrei ${consultas.length} consultas. Escolha qual cancelar.`,
     dados: { consultas, motivo: pedido.motivo || '' }
   };

@@ -393,7 +393,23 @@ router.post('/cancelar', async (req, res) => {
     });
     await auditarConfirmacao(req, usuario, 'ASSISTENTE_CANCELAMENTO', { consultaId: r.id, motivo: r.motivo || req.body.motivo || '' });
     console.log(`🤖 [assistente] Consulta ${r.id} cancelada por ${usuario.nome}`);
-    res.json(r);
+    // Fora do prazo da clínica: registra a multa e a cobrança pendente
+    let multa = null;
+    try {
+      const politica = require('../services/politicaCancelamento');
+      const { getClinicaDB } = require('../databaseClinica');
+      const db = getClinicaDB(usuario.clinicaId);
+      const pol = await politica.lerPolitica(db);
+      const consulta = await new Promise((ok) => db.get('SELECT * FROM consultas WHERE id = ?', [r.id || req.body.consultaId], (e, l) => ok(e ? null : l)));
+      const aval = consulta ? politica.avaliarCancelamento(pol, consulta) : null;
+      if (aval && aval.aplica) {
+        const reg = await politica.registrarMulta(db, consulta, aval, { canal: 'Assistente (recepção)' });
+        multa = { valor: aval.valorMulta, rotulo: reg.rotulo };
+      }
+    } catch (e) {
+      console.warn(`🤖 ⚠️ [assistente] multa não avaliada: ${e.message}`);
+    }
+    res.json(multa ? { ...r, multa } : r);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }

@@ -6,6 +6,7 @@
  */
 
 import { Consulta, Paciente } from '../types';
+import { descreverMulta, type PoliticaCancelamento } from '../utils/politicaCancelamento';
 export interface MessageTemplate {
   type: 'lembrete' | 'confirmacao' | 'cancelamento';
   message: string;
@@ -44,11 +45,24 @@ function gerarRefConsulta(consultaId: string): string {
   const short = consultaId.replace(/-/g, '').substring(0, 8).toUpperCase();
   return `CON-${short}`;
 }
+// Política de cancelamento da clínica (a Agenda informa ao carregar), para a
+// variável {politicaCancelamento} dos lembretes e confirmações.
+let politicaCancelamentoAtual: PoliticaCancelamento | null = null;
+export function definirPoliticaCancelamento(p: PoliticaCancelamento | null) {
+  politicaCancelamentoAtual = p;
+}
+function textoPoliticaDaConsulta(consulta: Consulta): string {
+  const p = politicaCancelamentoAtual;
+  if (!p || !p.ativa) return '';
+  return `Desmarcações com menos de ${p.prazoHoras} horas de antecedência estão sujeitas a ${descreverMulta(p, (consulta as any).valor)}.`;
+}
+
 function aplicarTemplate(template: string, paciente: Paciente, consulta: Consulta, clinicaNome: string): string {
   const dataFormatada = formatDate(consulta.data);
   const tipo = consulta.tipo === 'odontologica' ? 'Consulta Odontológica' : 'Consulta Médica';
   const ref = gerarRefConsulta(consulta.id);
-  return template.replace(/\{nome\}/g, paciente.nome).replace(/\{data\}/g, dataFormatada).replace(/\{horario\}/g, consulta.horario).replace(/\{profissional\}/g, consulta.profissional || '').replace(/\{especialidade\}/g, tipo).replace(/\{duracao\}/g, String(consulta.duracao || 30)).replace(/\{clinica\}/g, clinicaNome).replace(/\{ref\}/g, ref);
+  return template.replace(/\{nome\}/g, paciente.nome).replace(/\{data\}/g, dataFormatada).replace(/\{horario\}/g, consulta.horario).replace(/\{profissional\}/g, consulta.profissional || '').replace(/\{especialidade\}/g, tipo).replace(/\{duracao\}/g, String(consulta.duracao || 30)).replace(/\{clinica\}/g, clinicaNome).replace(/\{ref\}/g, ref).
+  replace(/\{politicaCancelamento\}/g, textoPoliticaDaConsulta(consulta)).replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /**

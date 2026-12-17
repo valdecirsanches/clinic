@@ -25,6 +25,8 @@ export interface ConsultaAssistente {
   profissional: string;
   profissionalId: string;
   paciente?: string;
+  /** Cancelar agora fica fora do prazo da clínica: texto do aviso de multa */
+  multa?: string;
 }
 
 export interface ItemAgendaAssistente {

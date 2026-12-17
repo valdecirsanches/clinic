@@ -2,6 +2,17 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.10.0",
+      "data": "2026-12-17",
+      "itens": [
+        "Multa por cancelamento fora do prazo. Quando o paciente pede para desmarcar pelo WhatsApp com menos antecedência do que a clínica exige, o robô avisa o valor da multa e pergunta: SIM cancela mesmo assim, NÃO mantém a consulta.",
+        "Ao cancelar fora do prazo, a multa fica registrada na consulta e entra como cobrança pendente no financeiro do paciente. Para isentar, é só cancelar essa cobrança.",
+        "A regra agora é da clínica e vale para todos os computadores e para o robô: Configurações > Cancelamento e multa (prazo em horas, valor fixo em R$ ou percentual do valor da consulta). Só o administrador altera. A configuração antiga, que ficava salva no navegador, é levada para lá automaticamente.",
+        "Vale também para o link de confirmação (SMS), para o cancelamento pela Agenda e para o assistente, que avisam a multa antes de cancelar. Remarcar não gera multa.",
+        "Nova variável {politicaCancelamento} nas mensagens de lembrete e confirmação, para avisar a regra com antecedência."
+      ]
+    },
+    {
       "versao": "2.9.2",
       "data": "2026-12-04",
       "itens": [

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef, Component } from 'react';
+import { usePoliticaCancelamento, valorDaMulta, descreverMulta } from '../utils/politicaCancelamento';
+import { definirPoliticaCancelamento } from '../services/whatsappMessages';
 import { documentoDaClinica } from '../utils/documentoConta';
 import { temPermissao } from '../utils/permissoes';
 import {
@@ -391,33 +393,13 @@ export function AgendaPage({
     dataCancelamento: '',
     horaCancelamento: ''
   });
-  // ⭐ Política de cancelamento (prazo limite em horas + valor da taxa) persistida em localStorage
-  const [politicaCancelamento, setPoliticaCancelamento] = useState<{
-    prazoHoras: number;
-    valorTaxa: number;
-  }>(() => {
-    try {
-      const raw = localStorage.getItem('agenda_politica_cancelamento');
-      if (raw) {
-        const p = JSON.parse(raw);
-        return {
-          prazoHoras: Number(p.prazoHoras) || 24,
-          valorTaxa: Number(p.valorTaxa) || 0
-        };
-      }
-    } catch {}
-    return {
-      prazoHoras: 24,
-      valorTaxa: 0
-    };
-  });
+  // ⭐ Política de cancelamento da clínica (prazo + multa), lida do servidor:
+  // é a mesma que o robô do WhatsApp usa. Só o administrador altera.
+  const podeEditarPolitica = ['admin', 'super_admin'].includes(String(usuarioLogado?.tipo || ''));
+  const { politica: politicaCancelamento } = usePoliticaCancelamento(clinicaId, podeEditarPolitica);
+  // {politicaCancelamento} nos lembretes/confirmações usa a política da clínica
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        'agenda_politica_cancelamento',
-        JSON.stringify(politicaCancelamento)
-      );
-    } catch {}
+    definirPoliticaCancelamento(politicaCancelamento);
   }, [politicaCancelamento]);
   const formatBRL = (v: number) =>
   v.toLocaleString('pt-BR', {
@@ -2244,6 +2226,7 @@ export function AgendaPage({
     }
     const consulta = consultasDoDia.find((c) => c.id === consultaId);
     let taxaAviso = '';
+    let multaForaDoPrazo = false;
     if (consulta) {
       const dataHoraCancelamentoObj = new Date(
         `${dataCancelamento}T${horaCancelamento}:00`
@@ -2254,10 +2237,14 @@ export function AgendaPage({
       const diffHours =
       (dataHoraConsultaObj.getTime() - dataHoraCancelamentoObj.getTime()) / (
       1000 * 60 * 60);
-      if (diffHours < politicaCancelamento.prazoHoras) {
+      const multaConsulta = valorDaMulta(politicaCancelamento, (consulta as any).valor);
+      if (!politicaCancelamento.ativa) {
+        taxaAviso = '';
+      } else if (diffHours >= 0 && diffHours < politicaCancelamento.prazoHoras) {
+        multaForaDoPrazo = true;
         taxaAviso =
-        politicaCancelamento.valorTaxa > 0 ?
-        ` (FORA DO PRAZO de ${politicaCancelamento.prazoHoras}h - Taxa de cancelamento: ${formatBRL(politicaCancelamento.valorTaxa)})` :
+        multaConsulta > 0 ?
+        ` (FORA DO PRAZO de ${politicaCancelamento.prazoHoras}h - Taxa de cancelamento: ${formatBRL(multaConsulta)})` :
         ` (FORA DO PRAZO de ${politicaCancelamento.prazoHoras}h - Taxa de cancelamento aplicável)`;
       } else {
         taxaAviso = ` (Dentro do prazo de ${politicaCancelamento.prazoHoras}h - sem taxa)`;
@@ -2302,6 +2289,20 @@ export function AgendaPage({
     'Atendente' :
     'Sistema';
     const canalCancelamento = 'Agenda';
+    // Fora do prazo: o servidor confere, registra a multa e cria a cobrança
+    // pendente no financeiro do paciente (a recepção pode cancelar = isentar)
+    if (multaForaDoPrazo && clinicaId) {
+      fetch(`${API_BASE_URL}/api/politica-cancelamento/multa`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicaId, consultaId, canceladoEm: `${dataCancelamento}T${horaCancelamento}:00-03:00` })
+      }).
+      then((r) => r.ok ? r.json() : null).
+      then((d) => {
+        if (d?.aplica && d.valorMulta > 0) success('Multa lançada', `${formatBRL(d.valorMulta)} ficou pendente no financeiro do paciente. Para isentar, cancele a cobrança.`);
+      }).
+      catch(() => {});
+    }
     if (shouldNotify) {
       // Atualiza com motivo, data/hora, taxa e observações ANTES de notificar
       onUpdateConsulta(consultaId, {
@@ -5163,7 +5164,9 @@ export function AgendaPage({
               (dataHoraConsulta.getTime() -
               dataHoraCancelamento.getTime()) / (
               1000 * 60 * 60);
-              if (diffHours < politicaCancelamento.prazoHoras) {
+              if (!politicaCancelamento.ativa) return null;
+              const multaPrevia = valorDaMulta(politicaCancelamento, (consulta as any).valor);
+              if (diffHours >= 0 && diffHours < politicaCancelamento.prazoHoras) {
                 return (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
                       <span className="text-red-600 mt-0.5">⚠️</span>
@@ -5174,8 +5177,8 @@ export function AgendaPage({
                           h)
                         </p>
                         <p className="text-xs text-red-600">
-                          {politicaCancelamento.valorTaxa > 0 ?
-                        `Será cobrada a taxa de cancelamento de ${formatBRL(politicaCancelamento.valorTaxa)}.` :
+                          {multaPrevia > 0 ?
+                        `Será lançada a multa de ${formatBRL(multaPrevia)} no financeiro do paciente (pode ser isentada lá).` :
                         'Será cobrada a taxa de cancelamento.'}
                         </p>
                       </div>
@@ -5198,44 +5201,13 @@ export function AgendaPage({
 
             })()}
 
-              {/* Política de cancelamento (configurável e persistida) */}
-              <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Prazo limite (horas)
-                  </label>
-                  <input
-                  type="number"
-                  min={0}
-                  value={politicaCancelamento.prazoHoras}
-                  onChange={(e) =>
-                  setPoliticaCancelamento((prev) => ({
-                    ...prev,
-                    prazoHoras: Math.max(0, Number(e.target.value) || 0)
-                  }))
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent text-sm" />
-                
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Taxa de cancelamento (R$)
-                  </label>
-                  <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={politicaCancelamento.valorTaxa}
-                  onChange={(e) =>
-                  setPoliticaCancelamento((prev) => ({
-                    ...prev,
-                    valorTaxa: Math.max(0, Number(e.target.value) || 0)
-                  }))
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent text-sm" />
-                
-                </div>
-              </div>
+              {/* Política de cancelamento da clínica (alterada em Configurações) */}
+              <p className="text-xs text-gray-500 px-1" data-testid="politica-cancelamento-resumo">
+                {politicaCancelamento.ativa ?
+              `Política da clínica: prazo de ${politicaCancelamento.prazoHoras}h; fora dele, ${descreverMulta(politicaCancelamento, (consultasDoDia.find((c) => c.id === cancelamentoModal.consultaId) as any)?.valor)}.` :
+              'Sem multa por cancelamento fora do prazo.'}
+                {' '}O administrador altera em Configurações › Cancelamento e multa.
+              </p>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">

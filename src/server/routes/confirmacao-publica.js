@@ -6,6 +6,7 @@
 // cada clínica tem o seu próprio banco.
 
 const express = require('express');
+const politica = require('../services/politicaCancelamento');
 const router = express.Router();
 const crypto = require('crypto');
 const { getClinicaDB } = require('../databaseClinica');
@@ -90,7 +91,7 @@ router.get('/:token', async (req, res) => {
     const consulta = await new Promise((r) =>
     db.get(
       `SELECT id, pacienteNome, data, horario, profissional, status, tipo,
-              modalidade, motivoCancelamento, confirmacaoRecebidaEm
+              modalidade, motivoCancelamento, confirmacaoRecebidaEm, valor
          FROM consultas WHERE confirmacaoToken = ?`,
       [info.token],
       (err, row) => r(err ? null : row || null)
@@ -109,7 +110,16 @@ router.get('/:token', async (req, res) => {
       clinicaNome = null;
     }
 
-    res.json({ ...consulta, clinicaNome });
+    // Desmarcar agora fica fora do prazo da clínica? A página avisa a multa.
+    let multa = null;
+    try {
+      const aval = politica.avaliarCancelamento(await politica.lerPolitica(db), consulta);
+      if (aval.aplica) multa = { prazoHoras: aval.prazoHoras, valor: aval.valorMulta, texto: `Cancelamentos com menos de ${aval.prazoHoras} horas de antecedência têm ${aval.descricaoMulta}.` };
+    } catch {
+      multa = null;
+    }
+    const { valor: _valor, ...publica } = consulta;
+    res.json({ ...publica, clinicaNome, multa });
   } catch (err) {
     console.error('❌ [confirmacao] Erro ao carregar:', err.message);
     res.status(500).json({ error: err.message });
@@ -121,7 +131,7 @@ router.post('/:token/responder', async (req, res) => {
   const info = separarToken(req.params.token);
   if (!info) return res.status(400).json({ error: 'Link inválido' });
 
-  const { acao, motivo } = req.body;
+  const { acao, motivo, aceitaMulta } = req.body;
   if (acao !== 'confirmar' && acao !== 'cancelar') {
     return res.status(400).json({ error: "acao deve ser 'confirmar' ou 'cancelar'" });
   }
@@ -171,6 +181,18 @@ router.post('/:token/responder', async (req, res) => {
       return res.json({ status: 'confirmada' });
     }
 
+    // Fora do prazo: o paciente precisa ter visto e aceitado a multa
+    const pol = await politica.lerPolitica(db);
+    const completa = await new Promise((r) => db.get('SELECT * FROM consultas WHERE id = ?', [consulta.id], (e, l) => r(e ? null : l)));
+    const aval = politica.avaliarCancelamento(pol, completa || consulta);
+    if (aval.aplica && !aceitaMulta) {
+      return res.status(409).json({
+        error: `Cancelamentos com menos de ${aval.prazoHoras} horas de antecedência têm ${aval.descricaoMulta}.`,
+        code: 'MULTA_FORA_DO_PRAZO',
+        multa: { prazoHoras: aval.prazoHoras, valor: aval.valorMulta, texto: `Cancelamentos com menos de ${aval.prazoHoras} horas de antecedência têm ${aval.descricaoMulta}.` }
+      });
+    }
+
     await new Promise((resolve, reject) =>
     db.run(
       `UPDATE consultas
@@ -182,7 +204,10 @@ router.post('/:token/responder', async (req, res) => {
     )
     );
     console.log(`📲 🚫 [confirmacao] Consulta ${consulta.id} CANCELADA pelo paciente (link SMS)`);
-    res.json({ status: 'cancelada' });
+    if (aval.aplica && completa) {
+      await politica.registrarMulta(db, completa, aval, { avisadaEm: agora, canal: 'link de confirmação' });
+    }
+    res.json({ status: 'cancelada', multa: aval.aplica ? { valor: aval.valorMulta } : null });
   } catch (err) {
     console.error('❌ [confirmacao] Erro ao responder:', err.message);
     res.status(500).json({ error: err.message });
