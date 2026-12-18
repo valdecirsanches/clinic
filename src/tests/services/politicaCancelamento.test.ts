@@ -48,9 +48,54 @@ describe('avaliarCancelamento', () => {
   });
 
   it('normaliza a configuração (valores inválidos e o formato antigo do navegador)', () => {
-    expect(pol.normalizar({ prazoHoras: -5, valor: 'abc' })).toEqual({ ativa: false, prazoHoras: 24, tipoValor: 'fixo', valor: 0 });
-    expect(pol.normalizar({ prazoHoras: 12, valorTaxa: 30 })).toEqual({ ativa: true, prazoHoras: 12, tipoValor: 'fixo', valor: 30 });
+    expect(pol.normalizar({ prazoHoras: -5, valor: 'abc' })).toMatchObject({ ativa: false, tipoPrazo: 'horas', prazoHoras: 24, tipoValor: 'fixo', valor: 0 });
+    expect(pol.normalizar({ prazoHoras: 12, valorTaxa: 30 })).toMatchObject({ ativa: true, prazoHoras: 12, tipoValor: 'fixo', valor: 30 });
     expect(pol.normalizar({ ativa: true, tipoValor: 'percentual', valor: 250 }).valor).toBe(100);
+  });
+});
+
+describe('prazo por horário ("até 16:00 do dia anterior")', () => {
+  const porHorario = { ativa: true, tipoPrazo: 'horario', diasAntes: 1, horarioLimite: '16:00', tipoValor: 'fixo', valor: 50 };
+  const segunda = { id: 'c2', data: '2026-12-21', horario: '09:00', valor: 200 };
+
+  it('até 15:59 do dia anterior não tem multa; a partir de 16:01 tem', () => {
+    expect(pol.avaliarCancelamento(porHorario, segunda, em('2026-12-20T15:59:00-03:00')).aplica).toBe(false);
+    const a = pol.avaliarCancelamento(porHorario, segunda, em('2026-12-20T16:01:00-03:00'));
+    expect(a.aplica).toBe(true);
+    expect(a.limite).toBe('2026-12-20T19:00:00.000Z');
+    expect(a.valorMulta).toBe(50);
+  });
+
+  it('vale mesmo faltando mais de 24 horas (consulta à tarde)', () => {
+    const tarde = { ...segunda, horario: '18:00' };
+    // 20/12 17:00 → faltam 25h, mas já passou das 16:00 do dia anterior
+    expect(pol.avaliarCancelamento(porHorario, tarde, em('2026-12-20T17:00:00-03:00')).aplica).toBe(true);
+  });
+
+  it('textos: aviso, variável e etiqueta da consulta', () => {
+    const a = pol.avaliarCancelamento(porHorario, segunda, em('2026-12-20T18:00:00-03:00'));
+    expect(pol.textoPolitica(porHorario)).toBe('Desmarcações depois das 16:00 do dia anterior à consulta estão sujeitas a multa de R$\u00a050,00.');
+    expect(pol.mensagemAvisoMulta(segunda, a, 'Ana')).toContain('depois das 16:00 do dia anterior à consulta');
+    expect(pol.rotuloTaxa(a)).toBe('FORA DO PRAZO (até 16:00 do dia anterior) - Taxa de cancelamento: R$\u00a050,00');
+  });
+
+  it('no próprio dia e com 2 dias de antecedência', () => {
+    expect(pol.descricaoPrazo({ ...porHorario, diasAntes: 0, horarioLimite: '07:00' })).toBe('depois das 07:00 do dia da consulta');
+    expect(pol.avaliarCancelamento({ ...porHorario, diasAntes: 2 }, segunda, em('2026-12-19T16:30:00-03:00')).aplica).toBe(true);
+    expect(pol.avaliarCancelamento({ ...porHorario, diasAntes: 2 }, segunda, em('2026-12-19T15:30:00-03:00')).aplica).toBe(false);
+  });
+
+  it('normaliza horário inválido e mantém o padrão por horas', () => {
+    expect(pol.normalizar({ tipoPrazo: 'horario', horarioLimite: '25:99', diasAntes: 99 })).toMatchObject({ tipoPrazo: 'horario', horarioLimite: '16:00', diasAntes: 1 });
+    expect(pol.normalizar({}).tipoPrazo).toBe('horas');
+  });
+
+  it('a tela calcula igual ao servidor', async () => {
+    const front = await import('../../utils/regraCancelamento');
+    for (const t of ['2026-12-20T15:59:00-03:00', '2026-12-20T16:01:00-03:00', '2026-12-21T08:00:00-03:00']) {
+      expect(front.cancelamentoForaDoPrazo(porHorario as any, segunda.data, segunda.horario, em(t)), t).toBe(pol.avaliarCancelamento(porHorario, segunda, em(t)).aplica);
+    }
+    expect(front.textoPolitica(porHorario as any)).toBe(pol.textoPolitica(porHorario));
   });
 });
 

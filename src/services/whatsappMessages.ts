@@ -6,7 +6,7 @@
  */
 
 import { Consulta, Paciente } from '../types';
-import { descreverMulta, type PoliticaCancelamento } from '../utils/politicaCancelamento';
+import { descreverMulta, descricaoPrazo, type PoliticaCancelamento } from '../utils/politicaCancelamento';
 export interface MessageTemplate {
   type: 'lembrete' | 'confirmacao' | 'cancelamento';
   message: string;
@@ -54,7 +54,7 @@ export function definirPoliticaCancelamento(p: PoliticaCancelamento | null) {
 function textoPoliticaDaConsulta(consulta: Consulta): string {
   const p = politicaCancelamentoAtual;
   if (!p || !p.ativa) return '';
-  return `Desmarcações com menos de ${p.prazoHoras} horas de antecedência estão sujeitas a ${descreverMulta(p, (consulta as any).valor)}.`;
+  return `Desmarcações ${descricaoPrazo(p)} estão sujeitas a ${descreverMulta(p, (consulta as any).valor)}.`;
 }
 
 function aplicarTemplate(template: string, paciente: Paciente, consulta: Consulta, clinicaNome: string): string {

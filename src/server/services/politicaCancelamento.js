@@ -4,7 +4,12 @@
 // WhatsApp. Antes ficava só no navegador de quem configurou (localStorage).
 //
 //   ativa        liga o aviso de multa no WhatsApp e a cobrança
-//   prazoHoras   antecedência mínima para desmarcar sem multa (ex.: 24)
+//   tipoPrazo    'horas'   → desmarcar com pelo menos prazoHoras de antecedência
+//                'horario' → desmarcar até horarioLimite de diasAntes dia(s) antes
+//                            (ex.: "até as 16:00 do dia anterior à consulta")
+//   prazoHoras   antecedência mínima em horas (tipoPrazo 'horas', ex.: 24)
+//   diasAntes    0 = no dia da consulta, 1 = dia anterior… (tipoPrazo 'horario')
+//   horarioLimite 'HH:MM' (tipoPrazo 'horario', ex.: '16:00')
 //   tipoValor    'fixo' (R$) ou 'percentual' (% do valor da consulta)
 //   valor        R$ ou %
 //
@@ -12,7 +17,7 @@
 // (parcelas), que a recepção cobra ou cancela (isenta) no financeiro do paciente.
 
 const CHAVE = 'politica_cancelamento';
-const PADRAO = Object.freeze({ ativa: false, prazoHoras: 24, tipoValor: 'fixo', valor: 0 });
+const PADRAO = Object.freeze({ ativa: false, tipoPrazo: 'horas', prazoHoras: 24, diasAntes: 1, horarioLimite: '16:00', tipoValor: 'fixo', valor: 0 });
 const OFFSET_BRASILIA = '-03:00'; // sem horário de verão desde 2019
 
 const p = (db, metodo, sql, args = []) => new Promise((ok, falha) => {
@@ -27,9 +32,14 @@ function normalizar(bruta) {
   const prazo = Math.round(Number(b.prazoHoras));
   const valor = Number(String(b.valor ?? b.valorTaxa ?? 0).replace(',', '.'));
   const tipoValor = b.tipoValor === 'percentual' ? 'percentual' : 'fixo';
+  const dias = Math.round(Number(b.diasAntes));
+  const hm = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(b.horarioLimite || '').trim());
   return {
     ativa: b.ativa === undefined ? Number(b.valorTaxa) > 0 : Boolean(b.ativa),
+    tipoPrazo: b.tipoPrazo === 'horario' ? 'horario' : 'horas',
     prazoHoras: Number.isFinite(prazo) && prazo > 0 && prazo <= 720 ? prazo : PADRAO.prazoHoras,
+    diasAntes: Number.isFinite(dias) && dias >= 0 && dias <= 30 ? dias : PADRAO.diasAntes,
+    horarioLimite: hm ? `${hm[1].padStart(2, '0')}:${hm[2]}` : PADRAO.horarioLimite,
     tipoValor,
     valor: Number.isFinite(valor) && valor > 0 ? Math.min(tipoValor === 'percentual' ? 100 : 100000, Math.round(valor * 100) / 100) : 0
   };
@@ -75,6 +85,41 @@ function descreverMulta(pol, consulta) {
   return v > 0 ? `multa de ${brl(v)}` : 'multa';
 }
 
+const diasTexto = (n) => n === 0 ? 'do dia da consulta' : n === 1 ? 'do dia anterior à consulta' : `de ${n} dias antes da consulta`;
+
+/** Trecho para "Cancelamentos ___ têm multa": "com menos de 24 horas de antecedência" / "depois das 16:00 do dia anterior à consulta" */
+function descricaoPrazo(pol) {
+  if (pol && pol.tipoPrazo === 'horario') return `depois das ${pol.horarioLimite} ${diasTexto(pol.diasAntes)}`;
+  return `com menos de ${pol ? pol.prazoHoras : 24} horas de antecedência`;
+}
+
+/** Rótulo curto: "24h" / "até 16:00 do dia anterior" */
+function rotuloPrazo(pol) {
+  if (pol && pol.tipoPrazo === 'horario') {
+    const d = pol.diasAntes === 0 ? 'do dia' : pol.diasAntes === 1 ? 'do dia anterior' : `de ${pol.diasAntes} dias antes`;
+    return `até ${pol.horarioLimite} ${d}`;
+  }
+  return `${pol ? pol.prazoHoras : 24}h`;
+}
+
+/** "YYYY-MM-DD" menos n dias */
+function diasAntesDe(data, n) {
+  const t = Date.parse(`${data}T12:00:00Z`) - n * 86400000;
+  return new Date(t).toISOString().slice(0, 10);
+}
+
+/** Último instante para desmarcar sem multa (horário de Brasília). */
+function limiteSemMulta(pol, consulta) {
+  const inst = instanteDaConsulta(consulta);
+  if (inst == null) return null;
+  if (pol.tipoPrazo === 'horario') {
+    const data = diasAntesDe(String(consulta.data).slice(0, 10), pol.diasAntes);
+    const t = Date.parse(`${data}T${pol.horarioLimite}:00${OFFSET_BRASILIA}`);
+    return Number.isFinite(t) ? Math.min(t, inst) : null;
+  }
+  return inst - pol.prazoHoras * 3600000;
+}
+
 /** Data/hora da consulta como instante (horário de Brasília). */
 function instanteDaConsulta(consulta) {
   const data = String(consulta && consulta.data || '').slice(0, 10);
@@ -90,16 +135,21 @@ function instanteDaConsulta(consulta) {
  */
 function avaliarCancelamento(pol, consulta, agora = Date.now()) {
   const inst = instanteDaConsulta(consulta);
-  const base = { aplica: false, foraDoPrazo: false, horasRestantes: null, valorMulta: 0, descricaoMulta: '', prazoHoras: pol && pol.prazoHoras };
+  const base = {
+    aplica: false, foraDoPrazo: false, horasRestantes: null, valorMulta: 0, descricaoMulta: '',
+    prazoHoras: pol && pol.prazoHoras, descricaoPrazo: descricaoPrazo(pol), rotuloPrazo: rotuloPrazo(pol), limite: null
+  };
   if (!pol || !pol.ativa || inst == null) return base;
   const horasRestantes = (inst - agora) / 3600000;
   if (horasRestantes < 0) return { ...base, horasRestantes }; // já passou: é falta, não desmarcação
-  const foraDoPrazo = horasRestantes < pol.prazoHoras;
+  const limite = limiteSemMulta(pol, consulta);
+  const foraDoPrazo = limite != null && agora > limite;
   return {
     ...base,
     aplica: foraDoPrazo,
     foraDoPrazo,
     horasRestantes,
+    limite: limite != null ? new Date(limite).toISOString() : null,
     valorMulta: foraDoPrazo ? valorDaMulta(pol, consulta) : 0,
     descricaoMulta: foraDoPrazo ? descreverMulta(pol, consulta) : ''
   };
@@ -123,21 +173,22 @@ const dataBR = (d) => {
 function mensagemAvisoMulta(consulta, aval, nomePaciente) {
   const nome = String(nomePaciente || '').split(' ')[0];
   return `⚠️ ${nome ? `${nome}, s` : 'S'}ua consulta é em *${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}* (faltam ${falarTempo(aval.horasRestantes)}).\n\n` +
-  `Cancelamentos com menos de *${aval.prazoHoras} horas* de antecedência têm *${aval.descricaoMulta}*.\n\n` +
+  `Cancelamentos *${aval.descricaoPrazo}* têm *${aval.descricaoMulta}*.\n\n` +
   'Responda *SIM* para cancelar mesmo assim ou *NÃO* para manter a sua consulta.';
 }
 
 /** Texto para a variável {politicaCancelamento} dos lembretes/confirmações. */
 function textoPolitica(pol, consulta) {
   if (!pol || !pol.ativa) return '';
-  return `Desmarcações com menos de ${pol.prazoHoras} horas de antecedência estão sujeitas a ${descreverMulta(pol, consulta || {})}.`;
+  return `Desmarcações ${descricaoPrazo(pol)} estão sujeitas a ${descreverMulta(pol, consulta || {})}.`;
 }
 
 /** Texto curto guardado na consulta e mostrado no card ("FORA DO PRAZO …"). */
 function rotuloTaxa(aval) {
+  const prazo = /^\d+h$/.test(aval.rotuloPrazo || '') ? `de ${aval.rotuloPrazo}` : `(${aval.rotuloPrazo})`;
   return aval.valorMulta > 0 ?
-  `FORA DO PRAZO de ${aval.prazoHoras}h - Taxa de cancelamento: ${brl(aval.valorMulta)}` :
-  `FORA DO PRAZO de ${aval.prazoHoras}h - Taxa de cancelamento aplicável`;
+  `FORA DO PRAZO ${prazo} - Taxa de cancelamento: ${brl(aval.valorMulta)}` :
+  `FORA DO PRAZO ${prazo} - Taxa de cancelamento aplicável`;
 }
 
 async function garantirColunas(db) {
@@ -165,7 +216,7 @@ async function registrarMulta(db, consulta, aval, { avisadaEm, canal = 'WhatsApp
     cobrancaId = `parc_multa_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const agoraIso = new Date().toISOString();
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    const obs = `Multa por cancelamento fora do prazo (${aval.prazoHoras}h) da consulta de ${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}` +
+    const obs = `Multa por cancelamento fora do prazo (${aval.rotuloPrazo}) da consulta de ${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}` +
     `${consulta.profissional ? ` com ${consulta.profissional}` : ''}. Cancelada pelo paciente via ${canal}` +
     `${avisadaEm ? `; aviso da multa enviado e aceito em ${new Date(avisadaEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}. ` +
     'Para isentar, cancele esta cobrança.';
@@ -188,6 +239,6 @@ async function registrarMulta(db, consulta, aval, { avisadaEm, canal = 'WhatsApp
 module.exports = {
   CHAVE, PADRAO,
   lerPolitica, salvarPolitica, normalizar,
-  valorDaMulta, descreverMulta, avaliarCancelamento, instanteDaConsulta,
+  valorDaMulta, descreverMulta, avaliarCancelamento, instanteDaConsulta, descricaoPrazo, rotuloPrazo, limiteSemMulta,
   mensagemAvisoMulta, textoPolitica, rotuloTaxa, registrarMulta, falarTempo, garantirColunas
 };

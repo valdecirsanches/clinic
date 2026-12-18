@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef, Component } from 'react';
-import { usePoliticaCancelamento, valorDaMulta, descreverMulta } from '../utils/politicaCancelamento';
+import { usePoliticaCancelamento, valorDaMulta, descreverMulta, cancelamentoForaDoPrazo, rotuloPrazo } from '../utils/politicaCancelamento';
 import { definirPoliticaCancelamento } from '../services/whatsappMessages';
 import { documentoDaClinica } from '../utils/documentoConta';
 import { temPermissao } from '../utils/permissoes';
@@ -2238,16 +2238,19 @@ export function AgendaPage({
       (dataHoraConsultaObj.getTime() - dataHoraCancelamentoObj.getTime()) / (
       1000 * 60 * 60);
       const multaConsulta = valorDaMulta(politicaCancelamento, (consulta as any).valor);
-      if (!politicaCancelamento.ativa) {
+      const fora = cancelamentoForaDoPrazo(politicaCancelamento, consulta.data, consulta.horario, Date.parse(`${dataCancelamento}T${horaCancelamento}:00-03:00`));
+      const prazoTxt = politicaCancelamento.tipoPrazo === 'horario' ? `(${rotuloPrazo(politicaCancelamento)})` : `de ${rotuloPrazo(politicaCancelamento)}`;
+      void diffHours;
+      if (!politicaCancelamento.ativa || fora === null) {
         taxaAviso = '';
-      } else if (diffHours >= 0 && diffHours < politicaCancelamento.prazoHoras) {
+      } else if (fora) {
         multaForaDoPrazo = true;
         taxaAviso =
         multaConsulta > 0 ?
-        ` (FORA DO PRAZO de ${politicaCancelamento.prazoHoras}h - Taxa de cancelamento: ${formatBRL(multaConsulta)})` :
-        ` (FORA DO PRAZO de ${politicaCancelamento.prazoHoras}h - Taxa de cancelamento aplicável)`;
+        ` (FORA DO PRAZO ${prazoTxt} - Taxa de cancelamento: ${formatBRL(multaConsulta)})` :
+        ` (FORA DO PRAZO ${prazoTxt} - Taxa de cancelamento aplicável)`;
       } else {
-        taxaAviso = ` (Dentro do prazo de ${politicaCancelamento.prazoHoras}h - sem taxa)`;
+        taxaAviso = ` (Dentro do prazo ${prazoTxt} - sem taxa)`;
       }
     }
     // Fecha o modal
@@ -5166,15 +5169,16 @@ export function AgendaPage({
               1000 * 60 * 60);
               if (!politicaCancelamento.ativa) return null;
               const multaPrevia = valorDaMulta(politicaCancelamento, (consulta as any).valor);
-              if (diffHours >= 0 && diffHours < politicaCancelamento.prazoHoras) {
+              void diffHours;
+              const foraPrevia = cancelamentoForaDoPrazo(politicaCancelamento, consulta.data, consulta.horario, Date.parse(`${cancelamentoModal.dataCancelamento}T${cancelamentoModal.horaCancelamento}:00-03:00`));
+              if (foraPrevia === null) return null;
+              if (foraPrevia) {
                 return (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
                       <span className="text-red-600 mt-0.5">⚠️</span>
                       <div>
                         <p className="text-sm font-medium text-red-800">
-                          Fora do prazo limite (
-                          {politicaCancelamento.prazoHoras}
-                          h)
+                          Fora do prazo limite ({rotuloPrazo(politicaCancelamento)})
                         </p>
                         <p className="text-xs text-red-600">
                           {multaPrevia > 0 ?
@@ -5190,8 +5194,7 @@ export function AgendaPage({
                     <span className="text-green-600 mt-0.5">✅</span>
                     <div>
                       <p className="text-sm font-medium text-green-800">
-                        Dentro do prazo limite (
-                        {politicaCancelamento.prazoHoras}h)
+                        Dentro do prazo limite ({rotuloPrazo(politicaCancelamento)})
                       </p>
                       <p className="text-xs text-green-600">
                         Sem cobrança de taxa de cancelamento.
@@ -5204,7 +5207,7 @@ export function AgendaPage({
               {/* Política de cancelamento da clínica (alterada em Configurações) */}
               <p className="text-xs text-gray-500 px-1" data-testid="politica-cancelamento-resumo">
                 {politicaCancelamento.ativa ?
-              `Política da clínica: prazo de ${politicaCancelamento.prazoHoras}h; fora dele, ${descreverMulta(politicaCancelamento, (consultasDoDia.find((c) => c.id === cancelamentoModal.consultaId) as any)?.valor)}.` :
+              `Política da clínica: desmarcar ${rotuloPrazo(politicaCancelamento).startsWith('até') ? rotuloPrazo(politicaCancelamento) : `com ${rotuloPrazo(politicaCancelamento)} de antecedência`}; fora disso, ${descreverMulta(politicaCancelamento, (consultasDoDia.find((c) => c.id === cancelamentoModal.consultaId) as any)?.valor)}.` :
               'Sem multa por cancelamento fora do prazo.'}
                 {' '}O administrador altera em Configurações › Cancelamento e multa.
               </p>

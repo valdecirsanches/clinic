@@ -206,7 +206,7 @@ async function marcarMultas(clinicaId, consultas) {
     for (const c of consultas) {
       const completa = await new Promise((ok) => db.get('SELECT * FROM consultas WHERE id = ?', [c.id], (e, l) => ok(e ? null : l)));
       const aval = politica.avaliarCancelamento(pol, completa || c);
-      if (aval.aplica) c.multa = `fora do prazo de ${aval.prazoHoras}h: será lançada ${aval.descricaoMulta} no financeiro do paciente.`;
+      if (aval.aplica) c.multa = `fora do prazo (${aval.rotuloPrazo}): será lançada ${aval.descricaoMulta} no financeiro do paciente.`;
     }
   } catch {
 

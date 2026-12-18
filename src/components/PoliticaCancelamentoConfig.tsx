@@ -60,12 +60,33 @@ export function PoliticaCancelamentoConfig({ clinicaId, podeEditar, onSucesso: s
       </label>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div>
-          <label htmlFor="politica-prazo" className="mb-1 block text-sm font-medium text-gray-700">Prazo para desmarcar sem multa</label>
-          <div className="flex items-center gap-2">
-            <input id="politica-prazo" type="number" min={1} max={720} className={campo} disabled={!podeEditar} value={form.prazoHoras}
-            onChange={(e) => setForm({ ...form, prazoHoras: Math.max(1, Math.min(720, Number(e.target.value) || 1)) })} />
-            <span className="text-sm text-gray-600">horas</span>
+        <div className="sm:col-span-3">
+          <span className="mb-1 block text-sm font-medium text-gray-700">Prazo para desmarcar sem multa</span>
+          <div role="radiogroup" aria-label="Tipo de prazo" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${form.tipoPrazo !== 'horario' ? 'border-teal-500 bg-teal-50' : 'border-gray-200'}`}>
+              <input type="radio" name="tipo-prazo" checked={form.tipoPrazo !== 'horario'} disabled={!podeEditar} onChange={() => setForm({ ...form, tipoPrazo: 'horas' })} />
+              <span className="flex flex-wrap items-center gap-2">
+                Até
+                <input id="politica-prazo" type="number" min={1} max={720} className="w-20 rounded border border-gray-300 px-2 py-1" disabled={!podeEditar || form.tipoPrazo === 'horario'} value={form.prazoHoras}
+                onChange={(e) => setForm({ ...form, prazoHoras: Math.max(1, Math.min(720, Number(e.target.value) || 1)) })} aria-label="Horas de antecedência" />
+                horas antes da consulta
+              </span>
+            </label>
+            <label className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${form.tipoPrazo === 'horario' ? 'border-teal-500 bg-teal-50' : 'border-gray-200'}`} data-testid="prazo-horario">
+              <input type="radio" name="tipo-prazo" checked={form.tipoPrazo === 'horario'} disabled={!podeEditar} onChange={() => setForm({ ...form, tipoPrazo: 'horario' })} />
+              <span className="flex flex-wrap items-center gap-2">
+                Até as
+                <input type="time" className="rounded border border-gray-300 px-2 py-1" disabled={!podeEditar || form.tipoPrazo !== 'horario'} value={form.horarioLimite || '16:00'}
+                onChange={(e) => setForm({ ...form, horarioLimite: e.target.value || '16:00' })} aria-label="Horário limite" data-testid="horario-limite" />
+                <select className="rounded border border-gray-300 px-2 py-1" disabled={!podeEditar || form.tipoPrazo !== 'horario'} value={form.diasAntes ?? 1}
+                onChange={(e) => setForm({ ...form, diasAntes: Number(e.target.value) })} aria-label="Dia limite">
+                  <option value={0}>do dia da consulta</option>
+                  <option value={1}>do dia anterior</option>
+                  <option value={2}>de 2 dias antes</option>
+                  <option value={3}>de 3 dias antes</option>
+                </select>
+              </span>
+            </label>
           </div>
         </div>
         <div>

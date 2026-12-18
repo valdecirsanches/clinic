@@ -114,7 +114,7 @@ router.get('/:token', async (req, res) => {
     let multa = null;
     try {
       const aval = politica.avaliarCancelamento(await politica.lerPolitica(db), consulta);
-      if (aval.aplica) multa = { prazoHoras: aval.prazoHoras, valor: aval.valorMulta, texto: `Cancelamentos com menos de ${aval.prazoHoras} horas de antecedência têm ${aval.descricaoMulta}.` };
+      if (aval.aplica) multa = { prazoHoras: aval.prazoHoras, valor: aval.valorMulta, texto: `Cancelamentos ${aval.descricaoPrazo} têm ${aval.descricaoMulta}.` };
     } catch {
       multa = null;
     }
@@ -187,9 +187,9 @@ router.post('/:token/responder', async (req, res) => {
     const aval = politica.avaliarCancelamento(pol, completa || consulta);
     if (aval.aplica && !aceitaMulta) {
       return res.status(409).json({
-        error: `Cancelamentos com menos de ${aval.prazoHoras} horas de antecedência têm ${aval.descricaoMulta}.`,
+        error: `Cancelamentos ${aval.descricaoPrazo} têm ${aval.descricaoMulta}.`,
         code: 'MULTA_FORA_DO_PRAZO',
-        multa: { prazoHoras: aval.prazoHoras, valor: aval.valorMulta, texto: `Cancelamentos com menos de ${aval.prazoHoras} horas de antecedência têm ${aval.descricaoMulta}.` }
+        multa: { prazoHoras: aval.prazoHoras, valor: aval.valorMulta, texto: `Cancelamentos ${aval.descricaoPrazo} têm ${aval.descricaoMulta}.` }
       });
     }
 

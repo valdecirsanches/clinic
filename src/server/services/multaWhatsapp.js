@@ -95,8 +95,8 @@ async function depoisDeCancelar({ db, consulta, portao, canal = 'WhatsApp' }) {
     await politica.registrarMulta(db, portao.consulta || consulta, portao.aval, { avisadaEm: portao.avisadaEm, canal });
     await limparPendente(db, consulta.id);
     return portao.aval.valorMulta > 0 ?
-    `\n\n💸 Como o cancelamento foi feito com menos de ${portao.aval.prazoHoras} horas de antecedência, foi registrada a *multa de ${portao.aval.valorMulta.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}*.` :
-    `\n\n💸 Como o cancelamento foi feito com menos de ${portao.aval.prazoHoras} horas de antecedência, está sujeito à taxa de cancelamento da clínica.`;
+    `\n\n💸 Como o cancelamento foi feito ${portao.aval.descricaoPrazo}, foi registrada a *multa de ${portao.aval.valorMulta.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}*.` :
+    `\n\n💸 Como o cancelamento foi feito ${portao.aval.descricaoPrazo}, está sujeito à taxa de cancelamento da clínica.`;
   } catch (err) {
     console.error(`💸 ❌ [multa-whatsapp] Não registrou a multa da consulta ${consulta.id}: ${err.message}`);
     return '';
