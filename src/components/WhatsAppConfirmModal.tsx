@@ -33,6 +33,8 @@ interface WhatsAppConfirmModalProps {
   onUpdatePaciente?: (id: string, updates: Partial<Paciente>) => Promise<void>;
   onUpdateConsulta?: (id: string, updates: Partial<Consulta>) => Promise<void>;
 }
+// Último número escolhido por consulta (mantém o número mesmo se a lista da agenda ainda não recarregou a consulta).
+const telefoneEscolhido = new Map<string, string>();
 export function WhatsAppConfirmModal({
   isOpen,
   onClose,
@@ -61,6 +63,7 @@ export function WhatsAppConfirmModal({
   // ⭐ Estado para telefone editável
   const [telefoneEditavel, setTelefoneEditavel] = useState('');
   const [editandoTelefone, setEditandoTelefone] = useState(false);
+  const [telefoneGuardado, setTelefoneGuardado] = useState(false);
   // Estados para feedback de envio
   const [isSending, setIsSending] = useState(false);
   const [sendResult, setSendResult] = useState<{
@@ -71,9 +74,10 @@ export function WhatsAppConfirmModal({
   useEffect(() => {
     if (isOpen && paciente) {
       // Prioridade: whatsappTelefone da consulta > telefone do paciente
-      const telInicial = (consulta as any)?.whatsappTelefone || paciente.telefone || '';
+      const telInicial = (consulta?.id && telefoneEscolhido.get(consulta.id)) || (consulta as any)?.whatsappTelefone || paciente.telefone || '';
       setTelefoneEditavel(telInicial);
       setEditandoTelefone(false);
+      setTelefoneGuardado(false);
       setSendResult(null);
     }
   }, [isOpen, paciente?.id, consulta?.id]);
@@ -142,6 +146,21 @@ export function WhatsAppConfirmModal({
   if (!paciente || !consulta) {
     return null;
   }
+  // ⭐ OK no campo do telefone: guarda o número nesta consulta SEM enviar (o próximo envio já vem com ele)
+  const confirmaTelefone = async () => {
+    const limpo = telefoneEditavel.replace(/\D/g, '');
+    if (limpo.length > 0 && limpo.length < 10) {
+      setError('O número de telefone parece estar sem o DDD. Por favor, adicione o DDD (ex: 11 99999-9999).');
+      return;
+    }
+    setError(null);
+    const valor = limpo.length === 0 ? paciente.telefone || '' : telefoneEditavel.trim();
+    setTelefoneEditavel(valor);
+    setEditandoTelefone(false);
+    if (consulta?.id) telefoneEscolhido.set(consulta.id, valor);
+    await salvarWhatsAppTelefone(valor);
+    setTelefoneGuardado(true);
+  };
   const handleConfirmSend = async () => {
     setIsSending(true);
     setSendResult(null);
@@ -155,6 +174,7 @@ export function WhatsAppConfirmModal({
     }
     // ⭐ Salva o telefone usado na consulta ANTES de enviar
     await salvarWhatsAppTelefone(telefoneEditavel);
+    if (consulta?.id) telefoneEscolhido.set(consulta.id, telefoneEditavel);
     try {
       // ⭐ Passa o telefone editado para o onConfirm
       const result = await onConfirm(telefoneEditavel !== paciente.telefone ? telefoneEditavel : undefined);
@@ -311,11 +331,11 @@ export function WhatsAppConfirmModal({
                 {/* ⭐ Telefone editável */}
                 <div className="mt-1">
                   {editandoTelefone ? <div className="flex items-center gap-2">
-                      <input type="text" value={telefoneEditavel} onChange={(e) => setTelefoneEditavel(e.target.value)} className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="(00) 00000-0000" autoFocus onKeyDown={(e) => {
-                  if (e.key === 'Enter') setEditandoTelefone(false);
+                      <input type="text" value={telefoneEditavel} onChange={(e) => { setTelefoneEditavel(e.target.value); setTelefoneGuardado(false); }} className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="(00) 00000-0000" autoFocus onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); confirmaTelefone(); }
                 }} />
                   
-                      <button type="button" onClick={() => setEditandoTelefone(false)} className="text-xs text-blue-600 hover:text-blue-800 font-medium">
+                      <button type="button" onClick={confirmaTelefone} className="text-xs text-blue-600 hover:text-blue-800 font-medium">
                     
                         OK
                       </button>
@@ -328,6 +348,7 @@ export function WhatsAppConfirmModal({
                         <EditIcon className="w-3.5 h-3.5" />
                       </button>
                     </div>}
+                  {telefoneGuardado && <p className="text-xs text-green-600 mt-0.5">✓ Número guardado para esta consulta (nada foi enviado)</p>}
                   {telefoneEditavel !== paciente.telefone && <p className="text-xs text-amber-600 mt-0.5">
                       ⚠️ Diferente do cadastro ({paciente.telefone})
                     </p>}
