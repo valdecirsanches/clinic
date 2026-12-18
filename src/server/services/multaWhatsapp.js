@@ -75,12 +75,32 @@ async function limparPendente(db, consultaId) {
  *   salvarPendente(msg)  grava no histórico como "pendente" desta consulta, para
  *                        a próxima resposta do paciente cair nesta consulta
  */
-async function antesDeCancelarSemPrazo({ db, consulta, nome, aceita = null, enviar, salvarPendente }) {
+/** Paciente pediu para cancelar uma consulta cujo horário já passou. */
+function mensagemJaPassou(consulta, nome) {
+  const [a, m, d] = String(consulta.data || '').slice(0, 10).split('-');
+  const primeiro = String(nome || '').split(' ')[0];
+  return `⏰ ${primeiro ? `${primeiro}, o` : 'O'} horário da sua consulta de *${d}/${m}/${a} às ${String(consulta.horario || '').slice(0, 5)}* já passou, então ela não pode mais ser cancelada por aqui.\n\nSe precisar de um novo horário, fale com a clínica que a gente remarca para você. 😉`;
+}
+
+function consultaJaPassou(consulta, agora = Date.now()) {
+  const inicio = politica.instanteDaConsulta(consulta);
+  return inicio != null && !Number.isNaN(Number(inicio)) && Number(inicio) <= agora;
+}
+
+async function antesDeCancelarSemPrazo({ db, consulta, nome, aceita = null, enviar, salvarPendente, encerrar }) {
   try {
     if (!db || !consulta || !consulta.id) return { parar: false, aval: null };
+    const completa = (await q(db, 'get', 'SELECT * FROM consultas WHERE id = ?', [consulta.id])) || consulta;
+    // Horário já passou: não há o que cancelar — avisa e encerra o diálogo.
+    if (consultaJaPassou(completa)) {
+      if (completa.multaPendenteDesde) await limparPendente(db, consulta.id).catch(() => {});
+      if (enviar) await enviar(mensagemJaPassou(completa, nome || completa.pacienteNome));
+      if (encerrar) await Promise.resolve(encerrar()).catch(() => {});
+      console.log(`⏰ [multa-whatsapp] Pedido de cancelamento da consulta ${consulta.id} (${completa.data} ${completa.horario}) recusado: o horário já passou`);
+      return { parar: true, aval: null, jaPassou: true };
+    }
     const pol = await politica.lerPolitica(db);
     if (!pol.ativa) return { parar: false, aval: null };
-    const completa = (await q(db, 'get', 'SELECT * FROM consultas WHERE id = ?', [consulta.id])) || consulta;
     const aval = politica.avaliarCancelamento(pol, completa);
     if (!aval.aplica) return { parar: false, aval: null };
     if (aceita) return { parar: false, aval, avisadaEm: aceita.avisadaEm, consulta: completa };
@@ -203,4 +223,4 @@ async function pedidoEspontaneoSemPrazo({ db, pacienteId, nome, texto, enviar, s
 
 const pedidoEspontaneo = (args) => comPrazo(pedidoEspontaneoSemPrazo(args), false, 'pedido de cancelamento');
 
-module.exports = { pedidoEspontaneo, ehPedidoDeCancelamento, antesDeCancelar, depoisDeCancelar, respostaAoAviso, limparPendente, classificarResposta, mensagemMantida, VALIDADE_AVISO_MS };
+module.exports = { consultaJaPassou, mensagemJaPassou, pedidoEspontaneo, ehPedidoDeCancelamento, antesDeCancelar, depoisDeCancelar, respostaAoAviso, limparPendente, classificarResposta, mensagemMantida, VALIDADE_AVISO_MS };

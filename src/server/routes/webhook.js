@@ -2014,6 +2014,7 @@ router.post('/webhook', async (req, res) => {
         const portaoMulta = await multaWhatsapp.antesDeCancelar({
           db: dbParaUpdate, consulta: consultaParaProcessar, nome: nomePacienteCorreto, aceita: respostaMulta && respostaMulta.acao === 'cancelar' ? respostaMulta : null,
           enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          encerrar: () => fecharMensagensPendentes(clinicaIdParaUpdate, from),
           salvarPendente: async (m) => {
             await fecharMensagensPendentes(clinicaIdParaUpdate, from);
             await salvarMensagemHistorico(clinicaIdParaUpdate, pacienteIdCorreto, nomePacienteCorreto, 'enviada', m, 'pendente', from, consultaParaProcessar.id);
@@ -2265,6 +2266,7 @@ router.post('/webhook', async (req, res) => {
         const portaoMultaV17 = await multaWhatsapp.antesDeCancelar({
           db: dbParaUpdateV10, consulta: consultaJaConfirmada, nome: (consultaJaConfirmada.pacienteNome || pacienteNome), aceita: null,
           enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          encerrar: () => fecharMensagensPendentes(clinicaIdParaUpdateV10, from),
           salvarPendente: async (m) => {
             await fecharMensagensPendentes(clinicaIdParaUpdateV10, from);
             await salvarMensagemHistorico(clinicaIdParaUpdateV10, (consultaJaConfirmada.pacienteId || pacienteId), (consultaJaConfirmada.pacienteNome || pacienteNome), 'enviada', m, 'pendente', from, consultaJaConfirmada.id);
@@ -2395,6 +2397,7 @@ router.post('/webhook', async (req, res) => {
         const portaoMultaV10 = await multaWhatsapp.antesDeCancelar({
           db: dbParaUpdateV10, consulta: consultaJaConfirmada, nome: (consultaJaConfirmada.pacienteNome || pacienteNome), aceita: null,
           enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          encerrar: () => fecharMensagensPendentes(clinicaIdParaUpdateV10, from),
           salvarPendente: async (m) => {
             await fecharMensagensPendentes(clinicaIdParaUpdateV10, from);
             await salvarMensagemHistorico(clinicaIdParaUpdateV10, (consultaJaConfirmada.pacienteId || pacienteId), (consultaJaConfirmada.pacienteNome || pacienteNome), 'enviada', m, 'pendente', from, consultaJaConfirmada.id);
@@ -3151,6 +3154,7 @@ router.post('/webhook', async (req, res) => {
         const portaoMultaSN = await multaWhatsapp.antesDeCancelar({
           db: db, consulta: consultaUltimoRecurso, nome: (consultaUltimoRecurso.pacienteNome || pacienteNome), aceita: null,
           enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+          encerrar: () => fecharMensagensPendentes(clinicaId, from),
           salvarPendente: async (m) => {
             await fecharMensagensPendentes(clinicaId, from);
             await salvarMensagemHistorico(clinicaId, (consultaUltimoRecurso.pacienteId || pacienteId), (consultaUltimoRecurso.pacienteNome || pacienteNome), 'enviada', m, 'pendente', from, consultaUltimoRecurso.id);

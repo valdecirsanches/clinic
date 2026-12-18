@@ -2,6 +2,14 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.10.5",
+      "data": "2026-12-18",
+      "itens": [
+        "WhatsApp: quando o horário da consulta já passou e o paciente pede para cancelar (ex.: responde \"2\" ao lembrete), o robô não oferece mais o cancelamento nem fala em multa. Ele avisa que o horário passou, sugere falar com a clínica para remarcar e encerra a conversa. A consulta não é alterada.",
+        "Vale também para SIM dado depois do horário a um aviso de multa enviado antes."
+      ]
+    },
+    {
       "versao": "2.10.4",
       "data": "2026-12-18",
       "itens": [

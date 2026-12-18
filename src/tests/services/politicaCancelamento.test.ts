@@ -141,3 +141,28 @@ describe('mensagens do robô', () => {
     for (const t of ['qual o valor?', 'oi', '']) expect(wa.classificarResposta(t), t).toBeNull();
   });
 });
+
+describe('consulta cujo horário já passou', () => {
+  const base = { id: 'c1', data: '2026-12-18', horario: '09:00' };
+  const ts = (iso: string) => Date.parse(iso);
+  it('reconhece horário passado e futuro (horário de Brasília)', () => {
+    expect(wa.consultaJaPassou(base, ts('2026-12-18T11:58:00-03:00'))).toBe(true);
+    expect(wa.consultaJaPassou(base, ts('2026-12-18T08:59:00-03:00'))).toBe(false);
+    expect(wa.consultaJaPassou({ id: 'x', data: '', horario: '' })).toBe(false);
+  });
+  it('mensagem não oferece cancelar', () => {
+    const m = wa.mensagemJaPassou(base, 'VALDECIR SANCHES');
+    expect(m).toContain('18/12/2026 às 09:00');
+    expect(m).toContain('já passou');
+    expect(m).not.toMatch(/SIM|NÃO/);
+  });
+  it('antesDeCancelar recusa sem cancelar, avisa e encerra o diálogo', async () => {
+    const enviadas: string[] = [];
+    let encerrou = false;
+    const db = { get: (_s: string, _a: unknown[], cb: (e: null, r: unknown) => void) => cb(null, { ...base, data: '2020-01-01' }), run: (_s: string, _a: unknown[], cb: (e: null) => void) => cb(null) };
+    const r = await wa.antesDeCancelar({ db, consulta: { id: 'c1' }, nome: 'Ana', enviar: async (m: string) => {enviadas.push(m);}, encerrar: () => {encerrou = true;} });
+    expect(r.parar).toBe(true);
+    expect(enviadas[0]).toContain('já passou');
+    expect(encerrou).toBe(true);
+  });
+});
