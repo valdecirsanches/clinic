@@ -3007,6 +3007,21 @@ router.post('/webhook', async (req, res) => {
 
     console.log(`📩 Mensagem de texto sem comando reconhecido: "${text.substring(0, 50)}"`);
 
+    // ⭐ Pedido espontâneo de cancelamento ("quero cancelar minha consulta"),
+    //    sem lembrete pendente: pergunta qual consulta (e avisa a multa se
+    //    estiver fora do prazo). Nada é cancelado sem o SIM do paciente.
+    if (await multaWhatsapp.pedidoEspontaneo({
+      db, pacienteId, nome: pacienteNome, texto: text,
+      enviar: (m) => enviarMensagemRobusta(serverUrl, wahaApiKey, from, m, sessionId),
+      salvarPendente: async (m, consultaId) => {
+        await fecharMensagensPendentes(clinicaId, from);
+        await salvarMensagemHistorico(clinicaId, pacienteId, pacienteNome, 'enviada', m, 'pendente', from, consultaId);
+      }
+    })) {
+      console.log(`📩📩📩 ======================================== FIM (pedido de cancelamento: aguardando SIM/NÃO)\n`);
+      return;
+    }
+
     // ⭐⭐⭐ FIX v26.1: SAFETY NET COMPLETAMENTE DESABILITADO ⭐⭐⭐
     // Convenção de diálogo único: sem mensagem 'pendente' (diálogo aberto), o sistema
     // NÃO busca consultas e NÃO confirma/cancela NADA. O paciente DEVE ter recebido

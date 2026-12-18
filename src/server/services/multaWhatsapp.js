@@ -110,4 +110,78 @@ function mensagemMantida(consulta, nome) {
   return `👍 Combinado${primeiro ? `, ${primeiro}` : ''}! Sua consulta de *${d}/${m}/${a} às ${String(consulta.horario).slice(0, 5)}* continua marcada. Até lá!`;
 }
 
-module.exports = { antesDeCancelar, depoisDeCancelar, respostaAoAviso, limparPendente, classificarResposta, mensagemMantida, VALIDADE_AVISO_MS };
+// ==================== PEDIDO ESPONTÂNEO DE CANCELAMENTO ====================
+// Paciente escreve "quero cancelar minha consulta" sem estar respondendo a um
+// lembrete. Antes o robô ignorava (sem diálogo aberto não cancela nada, para
+// não haver cancelamento por engano). Agora ele abre o diálogo e PERGUNTA —
+// nada é cancelado sem o SIM:
+//   fora do prazo  → aviso da multa + SIM/NÃO
+//   dentro do prazo → "Quer cancelar a consulta de …? SIM/NÃO"
+// A resposta cai no mesmo caminho do aviso de multa (consulta marcada com
+// multaPendenteDesde = "cancelamento aguardando SIM/NÃO").
+
+const PEDE_CANCELAR = /\b(cancel\w*|desmarc\w*)\b/;
+
+function ehPedidoDeCancelamento(texto) {
+  const t = norm(texto);
+  return t.length <= 120 && PEDE_CANCELAR.test(t);
+}
+
+function hojeEHoraBrasilia() {
+  const agora = new Date();
+  return {
+    data: agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }),
+    hora: agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false })
+  };
+}
+
+/** Próxima consulta futura (ainda não passou) do paciente. */
+async function proximaConsulta(db, pacienteId) {
+  const { data, hora } = hojeEHoraBrasilia();
+  return q(db, 'get',
+  `SELECT * FROM consultas
+      WHERE pacienteId = ? AND status NOT IN ('cancelada', 'realizada', 'finalizada', 'atendida', 'faltou', 'em_atendimento')
+        AND (data > ? OR (data = ? AND horario >= ?))
+      ORDER BY data ASC, horario ASC LIMIT 1`,
+  [pacienteId, data, data, hora]);
+}
+
+/**
+ * Trata o pedido espontâneo. Devolve true se respondeu (quem chamou encerra).
+ *   enviar(msg), salvarPendente(msg, consultaId)
+ */
+async function pedidoEspontaneo({ db, pacienteId, nome, texto, enviar, salvarPendente }) {
+  try {
+    if (!db || !pacienteId || String(pacienteId).startsWith('tel_') || !ehPedidoDeCancelamento(texto)) return false;
+    const consulta = await proximaConsulta(db, pacienteId);
+    if (!consulta) {
+      if (enviar) await enviar(`Não encontrei nenhuma consulta marcada para você${nome ? `, ${String(nome).split(' ')[0]}` : ''}. Se precisar, fale com a recepção da clínica.`);
+      console.log(`💸 [cancelamento-espontaneo] Paciente ${pacienteId} pediu para cancelar, mas não tem consulta futura`);
+      return true;
+    }
+    await politica.garantirColunas(db);
+    const agora = new Date().toISOString();
+    const pol = await politica.lerPolitica(db);
+    const aval = politica.avaliarCancelamento(pol, consulta);
+    let msg;
+    if (aval.aplica) {
+      await q(db, 'run', 'UPDATE consultas SET multaPendenteDesde = ?, multaAvisadaEm = ? WHERE id = ?', [agora, agora, consulta.id]);
+      msg = politica.mensagemAvisoMulta(consulta, aval, nome || consulta.pacienteNome);
+    } else {
+      await q(db, 'run', 'UPDATE consultas SET multaPendenteDesde = ? WHERE id = ?', [agora, consulta.id]);
+      const [a, m, d] = String(consulta.data).slice(0, 10).split('-');
+      const primeiro = String(nome || consulta.pacienteNome || '').split(' ')[0];
+      msg = `${primeiro ? `${primeiro}, v` : 'V'}ocê quer cancelar a sua consulta de *${d}/${m}/${a} às ${String(consulta.horario).slice(0, 5)}*` +
+      `${consulta.profissional ? ` com ${consulta.profissional}` : ''}?\n\nResponda *SIM* para cancelar ou *NÃO* para manter a consulta.`;
+    }
+    if (enviar) await enviar(msg);
+    if (salvarPendente) await salvarPendente(msg, consulta.id);
+    console.log(`💸 [cancelamento-espontaneo] Consulta ${consulta.id}: ${aval.aplica ? `fora do prazo (${aval.descricaoMulta})` : 'dentro do prazo'} — aguardando SIM/NÃO`);
+    return true;
+  } catch (err) {
+    console.error(`💸 ⚠️ [cancelamento-espontaneo] ${err.message}`);
+    return false;
+  }
+}
+
+module.exports = { pedidoEspontaneo, ehPedidoDeCancelamento, antesDeCancelar, depoisDeCancelar, respostaAoAviso, limparPendente, classificarResposta, mensagemMantida, VALIDADE_AVISO_MS };

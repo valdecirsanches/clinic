@@ -121,6 +121,11 @@ describe('mensagens do robô', () => {
     expect(pol.textoPolitica({ ...politica, ativa: false })).toBe('');
   });
 
+  it('reconhece o pedido espontâneo de cancelamento (e ignora o resto)', () => {
+    for (const t of ['quero cancelar minha consulta', 'Preciso DESMARCAR', 'pode cancelar a consulta de amanhã?', 'cancelamento']) expect(wa.ehPedidoDeCancelamento(t), t).toBe(true);
+    for (const t of ['bom dia', 'não', 'qual o endereço?', 'sim']) expect(wa.ehPedidoDeCancelamento(t), t).toBe(false);
+  });
+
   it('entende a resposta do paciente', () => {
     for (const t of ['Sim', 'SIM!', 'pode cancelar', 'cancela mesmo assim', 'sim, pode cancelar']) expect(wa.classificarResposta(t), t).toBe('cancelar');
     for (const t of ['Não', 'nao', 'manter', 'Não quero cancelar', 'vou comparecer']) expect(wa.classificarResposta(t), t).toBe('manter');

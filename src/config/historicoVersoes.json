@@ -2,6 +2,15 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.10.3",
+      "data": "2026-12-18",
+      "itens": [
+        "WhatsApp: quando o paciente escreve por conta própria para desmarcar (ex.: \"quero cancelar minha consulta\"), sem estar respondendo a um lembrete, o robô agora responde. Antes ele ficava em silêncio.",
+        "Fora do prazo, o robô avisa a multa e pergunta SIM ou NÃO. Dentro do prazo, pergunta \"Quer cancelar a consulta de [data] às [hora]?\". Nada é cancelado sem o SIM do paciente.",
+        "Vale também para a consulta que o paciente já tinha confirmado."
+      ]
+    },
+    {
       "versao": "2.10.2",
       "data": "2026-12-17",
       "itens": [
