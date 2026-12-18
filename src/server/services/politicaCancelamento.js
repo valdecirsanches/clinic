@@ -13,7 +13,7 @@
 //   tipoValor    'fixo' (R$) ou 'percentual' (% do valor da consulta)
 //   valor        R$ ou %
 //
-// Remarcar não gera multa; só cancelar. A multa vira uma cobrança pendente
+// Remarcar não gera multa; só cancelar. Cancelar DEPOIS do horário da consulta também é fora do prazo (mesma regra). A multa vira uma cobrança pendente
 // (parcelas), que a recepção cobra ou cancela (isenta) no financeiro do paciente.
 
 const CHAVE = 'politica_cancelamento';
@@ -140,8 +140,7 @@ function avaliarCancelamento(pol, consulta, agora = Date.now()) {
     prazoHoras: pol && pol.prazoHoras, descricaoPrazo: descricaoPrazo(pol), rotuloPrazo: rotuloPrazo(pol), limite: null
   };
   if (!pol || !pol.ativa || inst == null) return base;
-  const horasRestantes = (inst - agora) / 3600000;
-  if (horasRestantes < 0) return { ...base, horasRestantes }; // já passou: é falta, não desmarcação
+  const horasRestantes = (inst - agora) / 3600000; // negativo = o horário da consulta já passou: vale a mesma regra (o limite é sempre anterior à consulta, então fica fora do prazo)
   const limite = limiteSemMulta(pol, consulta);
   const foraDoPrazo = limite != null && agora > limite;
   return {
@@ -172,7 +171,8 @@ const dataBR = (d) => {
 /** Mensagem do robô pedindo SIM/NÃO antes de cancelar fora do prazo. */
 function mensagemAvisoMulta(consulta, aval, nomePaciente) {
   const nome = String(nomePaciente || '').split(' ')[0];
-  return `⚠️ ${nome ? `${nome}, s` : 'S'}ua consulta é em *${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}* (faltam ${falarTempo(aval.horasRestantes)}).\n\n` +
+  const quando = aval.horasRestantes != null && aval.horasRestantes < 0 ? 'o horário já passou' : `faltam ${falarTempo(aval.horasRestantes)}`;
+  return `⚠️ ${nome ? `${nome}, s` : 'S'}ua consulta é em *${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}* (${quando}).\n\n` +
   `Cancelamentos *${aval.descricaoPrazo}* têm *${aval.descricaoMulta}*.\n\n` +
   'Responda *SIM* para cancelar mesmo assim ou *NÃO* para manter a sua consulta.';
 }

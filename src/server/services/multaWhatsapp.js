@@ -94,7 +94,7 @@ async function antesDeCancelarSemPrazo({ db, consulta, nome, aceita = null, envi
     const msg = politica.mensagemAvisoMulta(completa, aval, nome || completa.pacienteNome);
     if (enviar) await enviar(msg);
     if (salvarPendente) await salvarPendente(msg);
-    console.log(`💸 [multa-whatsapp] Aviso de multa enviado (consulta ${consulta.id}, faltam ${aval.horasRestantes.toFixed(1)}h, ${aval.descricaoMulta}) — aguardando SIM/NÃO`);
+    console.log(`💸 [multa-whatsapp] Aviso de multa enviado (consulta ${consulta.id}, horas restantes ${aval.horasRestantes.toFixed(1)}, ${aval.descricaoMulta}) — aguardando SIM/NÃO`);
     return { parar: true, aval };
   } catch (err) {
     console.error(`💸 ⚠️ [multa-whatsapp] Falha ao avaliar a multa (cancelando sem aviso): ${err.message}`);

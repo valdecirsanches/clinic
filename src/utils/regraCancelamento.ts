@@ -61,11 +61,11 @@ export function horasAntes(data: string, horario: string, canceladoEm: Date | nu
 
 /**
  * Cancelar neste instante fica fora do prazo? (mesma regra do servidor)
- * null = consulta já passou ou sem data (não é desmarcação).
+ * null = sem data/horário válidos. Consulta que já passou também conta como fora do prazo.
  */
 export function cancelamentoForaDoPrazo(p: PoliticaCancelamento, data: string, horario: string, canceladoEm: number = Date.now()): boolean | null {
   const inst = instante(data, horario);
-  if (!Number.isFinite(inst) || canceladoEm > inst) return null;
+  if (!Number.isFinite(inst)) return null;
   if (p.tipoPrazo === 'horario') {
     const d = new Date(Date.parse(`${String(data).slice(0, 10)}T12:00:00Z`) - (p.diasAntes ?? 1) * 86400000).toISOString().slice(0, 10);
     const limite = Math.min(Date.parse(`${d}T${p.horarioLimite || '16:00'}:00-03:00`), inst);

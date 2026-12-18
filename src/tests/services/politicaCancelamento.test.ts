@@ -41,10 +41,19 @@ describe('avaliarCancelamento', () => {
     expect(a.descricaoMulta).toContain('30% do valor da consulta');
   });
 
-  it('desligada, consulta já passada ou sem data: nada a fazer', () => {
+  it('desligada ou sem data: nada a fazer', () => {
     expect(pol.avaliarCancelamento({ ...politica, ativa: false }, consulta, em('2026-12-20T13:00:00-03:00')).aplica).toBe(false);
-    expect(pol.avaliarCancelamento(politica, consulta, em('2026-12-20T15:00:00-03:00')).aplica).toBe(false);
     expect(pol.avaliarCancelamento(politica, { id: 'x', data: '', horario: '' }).aplica).toBe(false);
+  });
+
+  it('cancelar DEPOIS do horário da consulta também é fora do prazo (mesma regra), e o aviso fala que o horário passou', () => {
+    const a = pol.avaliarCancelamento(politica, consulta, em('2026-12-20T15:00:00-03:00'));
+    expect(a.aplica).toBe(true); expect(a.horasRestantes).toBeLessThan(0);
+    expect(pol.mensagemAvisoMulta(consulta, a, 'Ana')).toContain('o horário já passou');
+    const ph = { ativa: true, tipoPrazo: 'horario', diasAntes: 1, horarioLimite: '16:30', tipoValor: 'fixo', valor: 50 };
+    const manha = { id: 'c3', data: '2026-12-18', horario: '08:30', valor: 200 }; // caso real: respondeu "2" às 11:27
+    expect(pol.avaliarCancelamento(ph, manha, em('2026-12-18T11:27:00-03:00')).aplica).toBe(true);
+    expect(pol.avaliarCancelamento(ph, manha, em('2026-12-17T16:29:00-03:00')).aplica).toBe(false);
   });
 
   it('normaliza a configuração (valores inválidos e o formato antigo do navegador)', () => {
