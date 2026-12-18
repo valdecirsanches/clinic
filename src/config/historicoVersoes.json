@@ -2,6 +2,14 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.11.1",
+      "data": "2026-12-18",
+      "itens": [
+        "WhatsApp, opção 5 (trocar foto de perfil) e envio de documento: figurinha não é mais aceita como foto. O robô explica que recebeu uma figurinha e pede uma foto da câmera ou da galeria, mantendo o pedido aberto.",
+        "Quando a foto ou o documento não pode ser baixado do WhatsApp, o robô avisa o paciente e pede para reenviar. Antes ficava em silêncio."
+      ]
+    },
+    {
       "versao": "2.11.0",
       "data": "2026-12-18",
       "itens": [

@@ -624,6 +624,34 @@ router.post('/webhook', async (req, res) => {
     if (hasMedia || msgType === 'image' || msgType === 'video' || msgType === 'audio' || msgType === 'ptt' || msgType === 'document' || msgType === 'sticker') {
       console.log(`📩 🖼️ Mídia recebida! Tipo: ${msgType}`);
 
+      // ⭐ 2.11.1: pedido de foto/documento em aberto? (memória, banco ou última mensagem do robô)
+      let pedidoMidiaAberto = !!(dialogoFotoAtivo || solicitacao);
+      let pedidoEhFoto = !!dialogoFotoAtivo || /foto/i.test(String(solicitacao?.tipo || ''));
+      if (!pedidoMidiaAberto) {
+        try {
+          const pendM = await buscarMensagemPendente(clinicaId, from);
+          const c = String(pendM?.conteudo || '').toUpperCase();
+          if (/TROCAR FOTO DE PERFIL|ENVIE UMA FOTO/.test(c)) {pedidoMidiaAberto = true;pedidoEhFoto = true;} else
+          if (/ENVIE O DOCUMENTO|ENVIAR DOCUMENTO/.test(c)) pedidoMidiaAberto = true;
+        } catch {/* segue */}
+      }
+      const responderPedidoMidia = async (texto) => {
+        await enviarMensagemRobusta(serverUrl, wahaApiKey, from, texto, sessionId);
+        await salvarMensagemHistorico(clinicaId, pacienteId, pacienteNome, 'enviada', texto, 'enviada', from);
+      };
+      const primeiroNomeMidia = String(pacienteNome || '').split(' ')[0];
+
+      // ⭐ 2.11.1: figurinha não é foto nem documento — orienta e mantém o pedido aberto
+      if (msgType === 'sticker' && pedidoMidiaAberto) {
+        console.log(`📩 🧸 Figurinha recebida durante pedido de ${pedidoEhFoto ? 'foto' : 'documento'} — orientando o paciente`);
+        await salvarMensagemHistorico(clinicaId, pacienteId, pacienteNome, 'recebida', '[sticker]', 'recebida', from);
+        await responderPedidoMidia(pedidoEhFoto ?
+        `🙂 Recebi uma *figurinha*${primeiroNomeMidia ? `, ${primeiroNomeMidia}` : ''}, mas para a foto de perfil preciso de uma *foto do seu rosto*.\n\nToque no 📎 (ou 📷) e envie uma foto da *câmera* ou da *galeria*.\n\nDigite *0* para cancelar.` :
+        `🙂 Recebi uma *figurinha*${primeiroNomeMidia ? `, ${primeiroNomeMidia}` : ''}, mas preciso do *documento*.\n\nToque no 📎 e envie a foto ou o arquivo do documento.\n\nDigite *0* para cancelar.`);
+        console.log(`📩📩📩 ======================================== FIM\n`);
+        return;
+      }
+
       // Tenta baixar a mídia
       let base64Data = null;
       let mediaUrl = payload.mediaUrl || payload.media?.url || payload._data?.mediaUrl || '';
@@ -1201,6 +1229,11 @@ router.post('/webhook', async (req, res) => {
       } else {
         console.log(`📩 ⚠️ Não foi possível baixar a mídia`);
         await salvarMensagemHistorico(clinicaId, pacienteId, pacienteNome, 'recebida', `[${msgType}] (mídia não baixada)`, 'recebida', from);
+        // ⭐ 2.11.1: com pedido de foto/documento aberto, avisa em vez de ficar calado
+        if (pedidoMidiaAberto) {
+          console.log(`📩 💡 Confira se a sessão do WhatsApp (WAHA/Evolution) está com download de mídia ativado`);
+          await responderPedidoMidia(`⚠️ Não consegui receber ${pedidoEhFoto ? 'a sua foto' : 'o arquivo'}${primeiroNomeMidia ? `, ${primeiroNomeMidia}` : ''}. Pode enviar de novo, por favor?\n\nToque no 📎 (ou 📷) e envie ${pedidoEhFoto ? 'uma foto da *câmera* ou da *galeria*' : 'a foto ou o arquivo do documento'}.\n\nDigite *0* para cancelar.`);
+        }
       }
 
       console.log(`📩📩📩 ======================================== FIM\n`);
