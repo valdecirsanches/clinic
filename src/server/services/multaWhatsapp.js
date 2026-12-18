@@ -9,6 +9,20 @@
 const politica = require('./politicaCancelamento');
 
 const VALIDADE_AVISO_MS = 30 * 60 * 1000;
+const PRAZO_MS = 5000;
+
+// A multa nunca pode deixar o robô sem responder: se o banco demorar (tabela
+// travada, conexão lenta), segue sem ela e registra no log.
+function comPrazo(promessa, padrao, rotulo) {
+  let t;
+  return Promise.race([
+  Promise.resolve(promessa).catch((err) => {
+    console.error(`💸 ⚠️ [multa-whatsapp] ${rotulo}: ${err.message} — seguindo sem a multa`);
+    return padrao;
+  }),
+  new Promise((ok) => {t = setTimeout(() => {console.error(`💸 ⚠️ [multa-whatsapp] ${rotulo}: sem resposta do banco em ${PRAZO_MS / 1000}s — seguindo sem a multa`);ok(padrao);}, PRAZO_MS);})]
+  ).finally(() => clearTimeout(t));
+}
 
 const q = (db, metodo, sql, args = []) => new Promise((ok) => {
   db[metodo](sql, args, function (err, linha) {
@@ -40,7 +54,7 @@ async function avisoPendente(db, consultaId) {
 }
 
 /** A mensagem do paciente é a resposta (SIM/NÃO) a um aviso de multa desta consulta? */
-async function respostaAoAviso(db, consultaId, texto) {
+async function respostaAoAvisoSemPrazo(db, consultaId, texto) {
   if (!db || !consultaId) return null;
   const pend = await avisoPendente(db, consultaId);
   if (!pend) return null;
@@ -61,7 +75,7 @@ async function limparPendente(db, consultaId) {
  *   salvarPendente(msg)  grava no histórico como "pendente" desta consulta, para
  *                        a próxima resposta do paciente cair nesta consulta
  */
-async function antesDeCancelar({ db, consulta, nome, aceita = null, enviar, salvarPendente }) {
+async function antesDeCancelarSemPrazo({ db, consulta, nome, aceita = null, enviar, salvarPendente }) {
   try {
     if (!db || !consulta || !consulta.id) return { parar: false, aval: null };
     const pol = await politica.lerPolitica(db);
@@ -110,6 +124,9 @@ function mensagemMantida(consulta, nome) {
   return `👍 Combinado${primeiro ? `, ${primeiro}` : ''}! Sua consulta de *${d}/${m}/${a} às ${String(consulta.horario).slice(0, 5)}* continua marcada. Até lá!`;
 }
 
+const respostaAoAviso = (db, consultaId, texto) => comPrazo(respostaAoAvisoSemPrazo(db, consultaId, texto), null, 'resposta ao aviso');
+const antesDeCancelar = (args) => comPrazo(antesDeCancelarSemPrazo(args), { parar: false, aval: null }, 'aviso antes de cancelar');
+
 // ==================== PEDIDO ESPONTÂNEO DE CANCELAMENTO ====================
 // Paciente escreve "quero cancelar minha consulta" sem estar respondendo a um
 // lembrete. Antes o robô ignorava (sem diálogo aberto não cancela nada, para
@@ -150,7 +167,7 @@ async function proximaConsulta(db, pacienteId) {
  * Trata o pedido espontâneo. Devolve true se respondeu (quem chamou encerra).
  *   enviar(msg), salvarPendente(msg, consultaId)
  */
-async function pedidoEspontaneo({ db, pacienteId, nome, texto, enviar, salvarPendente }) {
+async function pedidoEspontaneoSemPrazo({ db, pacienteId, nome, texto, enviar, salvarPendente }) {
   try {
     if (!db || !pacienteId || String(pacienteId).startsWith('tel_') || !ehPedidoDeCancelamento(texto)) return false;
     const consulta = await proximaConsulta(db, pacienteId);
@@ -183,5 +200,7 @@ async function pedidoEspontaneo({ db, pacienteId, nome, texto, enviar, salvarPen
     return false;
   }
 }
+
+const pedidoEspontaneo = (args) => comPrazo(pedidoEspontaneoSemPrazo(args), false, 'pedido de cancelamento');
 
 module.exports = { pedidoEspontaneo, ehPedidoDeCancelamento, antesDeCancelar, depoisDeCancelar, respostaAoAviso, limparPendente, classificarResposta, mensagemMantida, VALIDADE_AVISO_MS };

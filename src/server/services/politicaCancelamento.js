@@ -191,10 +191,36 @@ function rotuloTaxa(aval) {
   `FORA DO PRAZO ${prazo} - Taxa de cancelamento aplicável`;
 }
 
-async function garantirColunas(db) {
-  for (const [col, tipo] of [['multaValor', 'DOUBLE'], ['multaAvisadaEm', 'VARCHAR(50)'], ['multaPendenteDesde', 'VARCHAR(50)'], ['multaCobrancaId', 'VARCHAR(191)'], ['taxaCancelamento', 'VARCHAR(120)']]) {
-    await p(db, 'run', `ALTER TABLE consultas ADD COLUMN ${col} ${tipo}`).catch(() => {});
-  }
+// Colunas da multa na tabela consultas. IMPORTANTE: nada de ALTER TABLE a cada
+// mensagem — no MySQL o ALTER espera (sem prazo) todas as leituras abertas da
+// tabela, e o robô do WhatsApp travava sem responder. Agora: uma verificação
+// leve (information_schema) por clínica e processo; ALTER só se faltar coluna.
+const COLUNAS_MULTA = [['multaValor', 'DOUBLE'], ['multaAvisadaEm', 'VARCHAR(50)'], ['multaPendenteDesde', 'VARCHAR(50)'], ['multaCobrancaId', 'VARCHAR(191)'], ['taxaCancelamento', 'VARCHAR(120)'],
+// metadados do cancelamento gravados pelo robô (webhook.js)
+['dataCancelamento', 'VARCHAR(20)'], ['horaCancelamento', 'VARCHAR(10)'], ['canceladoPor', 'VARCHAR(60)'], ['canalCancelamento', 'VARCHAR(40)']];
+const colunasGarantidas = new WeakMap(); // db → Promise
+
+async function colunasExistentes(db) {
+  const linhas = await new Promise((ok) => db.all(
+    "SELECT COLUMN_NAME AS nome FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'consultas'",
+    [], (err, rows) => ok(err ? null : rows)));
+  if (!linhas) return null; // banco sem information_schema (ex.: SQLite): tenta o ALTER uma vez
+  return new Set(linhas.map((l) => l.nome || l.COLUMN_NAME));
+}
+
+function garantirColunas(db) {
+  if (!db) return Promise.resolve();
+  if (colunasGarantidas.has(db)) return colunasGarantidas.get(db);
+  const tarefa = (async () => {
+    const existentes = await colunasExistentes(db);
+    for (const [col, tipo] of COLUNAS_MULTA) {
+      if (existentes && existentes.has(col)) continue;
+      await p(db, 'run', `ALTER TABLE consultas ADD COLUMN ${col} ${tipo}`).catch(() => {});
+      console.log(`💸 [multa] Coluna consultas.${col} criada`);
+    }
+  })().catch(() => {});
+  colunasGarantidas.set(db, tarefa);
+  return tarefa;
 }
 
 /**

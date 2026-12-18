@@ -2,6 +2,17 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.10.4",
+      "data": "2026-12-18",
+      "itens": [
+        "WhatsApp: quando o paciente responde ao lembrete (ex.: \"2\" para cancelar) e o WhatsApp entrega a resposta com o identificador interno (@lid) em vez do número, o robô agora reconhece o lembrete e responde. Antes ficava em silêncio.",
+        "O número real do paciente é obtido dos campos que o WAHA e a Evolution enviam hoje, ou da consulta /lids do WAHA.",
+        "A taxa de cancelamento nunca trava o robô: se o banco demorar mais de 5 s, o cancelamento segue sem a taxa e o caso fica registrado no log.",
+        "As colunas da taxa e do cancelamento são conferidas uma única vez por clínica, sem ALTER TABLE a cada mensagem.",
+        "Lembretes: {horario} (também {hora} ou {horário}) sempre sai como HH:MM."
+      ]
+    },
+    {
       "versao": "2.10.3",
       "data": "2026-12-18",
       "itens": [

@@ -102,14 +102,10 @@ function gravarMetadadosCancelamento(db, id, opts = {}) {
     // ⭐ Garante TODAS as 4 colunas ANTES de qualquer gravação (ALTER idempotente;
     // erros como "coluna já existe" são ignorados). Assim não dependemos do texto
     // do erro do driver — as colunas passam a existir de forma proativa.
+    // Verificação única por clínica (sem ALTER TABLE a cada mensagem: no MySQL o
+    // ALTER espera as leituras abertas da tabela e travava o robô sem resposta).
     const garantirColunas = (cb) => {
-      db.run(`ALTER TABLE consultas ADD COLUMN dataCancelamento VARCHAR(20)`, () => {
-        db.run(`ALTER TABLE consultas ADD COLUMN horaCancelamento VARCHAR(10)`, () => {
-          db.run(`ALTER TABLE consultas ADD COLUMN canceladoPor VARCHAR(60)`, () => {
-            db.run(`ALTER TABLE consultas ADD COLUMN canalCancelamento VARCHAR(40)`, () => cb());
-          });
-        });
-      });
+      require('../services/politicaCancelamento').garantirColunas(db).then(() => cb(), () => cb());
     };
 
     // ⭐ Fallback à prova de falhas: grava CADA coluna em seu próprio UPDATE, de
@@ -351,12 +347,18 @@ router.post('/webhook', async (req, res) => {
         payload._data?.participant,
         payload._data?.author,
         payload._data?.from,
-        payload.chat?.id];
+        payload.chat?.id,
+        // ⭐ 2.10.4: onde WAHA (NOWEB/GOWS) e Evolution v2 trazem o número real do LID
+        payload.remoteJidAlt, payload.senderPn, payload.from_pn,
+        payload._data?.key?.remoteJidAlt, payload._data?.key?.senderPn, payload._data?.key?.participantAlt,
+        payload._data?.Info?.SenderAlt, payload._data?.Info?.RecipientAlt, payload._data?.Info?.Sender,
+        payload._data?.senderPn, payload.key?.remoteJidAlt, payload.key?.senderPn];
 
 
         for (const source of possibleSources) {
           if (source && typeof source === 'string') {
-            const cleaned = source.replace('@c.us', '').replace('@s.whatsapp.net', '').replace('@lid', '').replace(/\D/g, '');
+            if (source.includes('@lid')) continue;
+            const cleaned = source.replace(/:\d+@/, '@').replace('@c.us', '').replace('@s.whatsapp.net', '').replace(/\D/g, '');
             if (cleaned.length >= 10 && cleaned.length <= 13 && cleaned !== lidNumber) {
               realPhone = cleaned;
               lidCache.set(lidNumber, realPhone);
@@ -426,8 +428,24 @@ router.post('/webhook', async (req, res) => {
       const lidNumber = telefone;
       let realPhone = null;
 
-      // 3. Tenta resolver via WAHA contacts API
+      // 2.10.4: WAHA ≥ 2025 — GET /api/{session}/lids/{lid} → { lid, pn: '5511…@c.us' }
       try {
+        const h = { 'Accept': 'application/json' };
+        if (wahaApiKey) h['X-Api-Key'] = wahaApiKey;
+        const resp = await fetch(`${serverUrl}/api/${encodeURIComponent(sessionId)}/lids/${encodeURIComponent(lidNumber)}`, { headers: h, signal: AbortSignal.timeout(4000) }).catch(() => null);
+        const dado = resp && resp.ok ? await resp.json().catch(() => null) : null;
+        const pn = String(dado?.pn || dado?.phoneNumber || '').replace(/\D/g, '');
+        if (pn.length >= 10 && pn !== lidNumber) {
+          realPhone = pn;
+          lidCache.set(lidNumber, realPhone);
+          console.log(`📩 ✅ LID resolvido via WAHA /lids: ${lidNumber} → ${realPhone}`);
+        }
+      } catch (e) {
+        console.log(`📩 ⚠️ /lids indisponível: ${e.message}`);
+      }
+
+      // 3. Tenta resolver via WAHA contacts API
+      if (!realPhone) try {
         const contactHeaders = { 'Accept': 'application/json' };
         if (wahaApiKey) contactHeaders['X-Api-Key'] = wahaApiKey;
 
@@ -464,7 +482,8 @@ router.post('/webhook', async (req, res) => {
 
         if (solicitacaoRecente) {
           realPhone = solicitacaoRecente.telefone;
-          lidCache.set(lidNumber, realPhone);
+          // 2.10.4: palpite (solicitação mais recente da clínica) — NÃO vai para o cache,
+          // senão a resposta de um paciente poderia fechar o lembrete de outro.
           console.log(`📩 ✅ LID resolvido via solicitação pendente: ${lidNumber} → ${realPhone} (${solicitacaoRecente.pacienteNome})`);
         }
       }

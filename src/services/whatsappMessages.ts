@@ -57,11 +57,19 @@ function textoPoliticaDaConsulta(consulta: Consulta): string {
   return `Desmarcações ${descricaoPrazo(p)} estão sujeitas a ${descreverMulta(p, (consulta as any).valor)}.`;
 }
 
+// Horário "HH:MM" da consulta, tolerando nomes antigos do campo e "08:00:00".
+function horarioDaConsulta(consulta: Consulta): string {
+  const c = consulta as any;
+  const h = String(c.horario || c.hora || c.horaInicio || '').trim();
+  const m = h.match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : h;
+}
+
 function aplicarTemplate(template: string, paciente: Paciente, consulta: Consulta, clinicaNome: string): string {
   const dataFormatada = formatDate(consulta.data);
   const tipo = consulta.tipo === 'odontologica' ? 'Consulta Odontológica' : 'Consulta Médica';
   const ref = gerarRefConsulta(consulta.id);
-  return template.replace(/\{nome\}/g, paciente.nome).replace(/\{data\}/g, dataFormatada).replace(/\{horario\}/g, consulta.horario).replace(/\{profissional\}/g, consulta.profissional || '').replace(/\{especialidade\}/g, tipo).replace(/\{duracao\}/g, String(consulta.duracao || 30)).replace(/\{clinica\}/g, clinicaNome).replace(/\{ref\}/g, ref).
+  return template.replace(/\{nome\}/g, paciente.nome).replace(/\{data\}/g, dataFormatada).replace(/\{(hor[aá]rio|hora)\}/gi, horarioDaConsulta(consulta)).replace(/\{profissional\}/g, consulta.profissional || '').replace(/\{especialidade\}/g, tipo).replace(/\{duracao\}/g, String(consulta.duracao || 30)).replace(/\{clinica\}/g, clinicaNome).replace(/\{ref\}/g, ref).
   replace(/\{politicaCancelamento\}/g, textoPoliticaDaConsulta(consulta)).replace(/\n{3,}/g, '\n\n').trim();
 }
 

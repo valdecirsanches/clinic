@@ -2406,6 +2406,25 @@ async function atualizarDialogoPaciente(clinicaId, chatId, pacienteId, pacienteN
 }
 
 // ⭐⭐⭐ NOVO v10.4: Buscar mensagem pendente pelo chatId (diálogo em aberto) ⭐⭐⭐
+// ⭐ 2.10.4: resposta via LID (ex.: 185224809992420@lid) — o lembrete foi gravado com o
+// número (5511…@c.us). Devolve os chatIds equivalentes conhecidos para este contato.
+function chatIdsEquivalentes(chatId) {
+  const ids = [chatId];
+  if (String(chatId).includes('@lid')) {
+    const lid = String(chatId).replace('@lid', '').replace(/\D/g, '');
+    const fone = lidCache.get(lid);
+    if (fone) ids.push(`${fone}@c.us`, `${fone}@s.whatsapp.net`);
+  }
+  return ids;
+}
+
+// Últimos 8 dígitos do telefone resolvido (tolera o 9º dígito e o 55).
+function finalTelefoneDoChat(chatId) {
+  if (!String(chatId).includes('@lid')) return null;
+  const fone = lidCache.get(String(chatId).replace('@lid', '').replace(/\D/g, ''));
+  return fone && fone.length >= 10 ? fone.slice(-8) : null;
+}
+
 async function buscarMensagemPendente(clinicaId, chatId) {
   if (!clinicaId || !chatId) return null;
   try {
@@ -2424,6 +2443,22 @@ async function buscarMensagemPendente(clinicaId, chatId) {
     ));
 
     if (row) return row;
+
+    // ⭐ 2.10.4: respondeu via LID — procura o lembrete gravado com o número real.
+    const final8 = finalTelefoneDoChat(chatId);
+    if (final8) {
+      row = await new Promise((r) => db.get(
+        `SELECT * FROM mensagens
+         WHERE clinicaId = ? AND status = 'pendente' AND tipo = 'enviada' AND chatId LIKE ?
+         ORDER BY dataHora DESC LIMIT 1`,
+        [clinicaId, `%${final8}@%`],
+        (err, row) => r(err ? null : row || null)
+      ));
+      if (row) {
+        console.log(`📋 [buscarMensagemPendente] ✅ Encontrada pelo telefone do LID (${chatId} → …${final8}): msg ${row.id} para ${row.pacienteNome}`);
+        return row;
+      }
+    }
 
     // ⭐⭐⭐ FIX v10.7: Se não encontrou por chatId exato, busca por pacienteId ⭐⭐⭐
     // Isso cobre o caso onde a mensagem foi enviada com telefone (5561999999999@c.us)
@@ -2513,6 +2548,16 @@ async function fecharMensagensPendentes(clinicaId, chatId) {
       }
     ));
     totalFechadas += result1;
+
+    // ⭐ 2.10.4: chat via LID — fecha também o lembrete gravado com o número real.
+    const final8 = finalTelefoneDoChat(chatId);
+    if (final8) {
+      totalFechadas += await new Promise((r) => db.run(
+        `UPDATE mensagens SET status = 'fechado', fechadoEm = ? WHERE clinicaId = ? AND status = 'pendente' AND chatId LIKE ?`,
+        [now, clinicaId, `%${final8}@%`],
+        function (err) {r(err ? 0 : this.changes || 0);}
+      ));
+    }
 
     // ⭐⭐⭐ FIX v10.7: TAMBÉM fecha por pacienteId (cobre mismatch chatId vs LID) ⭐⭐⭐
     // Busca o pacienteId associado a este chatId
