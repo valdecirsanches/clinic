@@ -6,7 +6,8 @@
       "data": "2026-12-18",
       "itens": [
         "WhatsApp: quando o horário da consulta já passou e o paciente pede para cancelar (ex.: responde \"2\" ao lembrete), o robô não oferece mais o cancelamento nem fala em multa. Ele avisa que o horário passou, sugere falar com a clínica para remarcar e encerra a conversa. A consulta não é alterada.",
-        "Vale também para SIM dado depois do horário a um aviso de multa enviado antes."
+        "Vale também para SIM dado depois do horário a um aviso de multa enviado antes.",
+        "O link de confirmação enviado ao paciente segue a mesma regra: depois do horário da consulta, ele não cancela e o paciente é orientado a falar com a clínica."
       ]
     },
     {

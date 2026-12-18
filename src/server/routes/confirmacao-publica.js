@@ -184,6 +184,14 @@ router.post('/:token/responder', async (req, res) => {
     // Fora do prazo: o paciente precisa ter visto e aceitado a multa
     const pol = await politica.lerPolitica(db);
     const completa = await new Promise((r) => db.get('SELECT * FROM consultas WHERE id = ?', [consulta.id], (e, l) => r(e ? null : l)));
+    // Horário já passou: não há mais o que cancelar (vale o mesmo do robô do WhatsApp).
+    const inicio = politica.instanteDaConsulta(completa || consulta);
+    if (inicio != null && inicio <= Date.now()) {
+      return res.status(409).json({
+        error: 'O horário desta consulta já passou, então ela não pode mais ser cancelada por aqui. Se precisar de um novo horário, fale com a clínica.',
+        code: 'CONSULTA_JA_PASSOU'
+      });
+    }
     const aval = politica.avaliarCancelamento(pol, completa || consulta);
     if (aval.aplica && !aceitaMulta) {
       return res.status(409).json({
