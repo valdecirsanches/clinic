@@ -3,6 +3,7 @@
 const express = require('express');
 const router = express.Router();
 const { getClinicaDB } = require('../databaseClinica');
+const politicaRotulo = (aval) => require('../services/politicaCancelamento').rotuloTaxa(aval);
 const { GLOBAL_DB_NAME, getClinicaDbName } = require('../config/mysql');
 
 // ⭐ Cache de índices já criados (evita verificar toda vez)
@@ -622,18 +623,32 @@ router.put('/:id', (req, res) => {
       return res.json({ success: true, message: 'Nada para atualizar' });
     }
 
-    db.run(
+    const gravar = (statusAnterior) => db.run(
       `UPDATE consultas SET ${setClause} WHERE id = ?`,
       values,
-      function (err) {
+      async function (err) {
         if (err) {
           console.error('❌ Erro ao atualizar consulta:', err);
           return res.status(500).json({ error: err.message });
         }
         console.log(`✅ Consulta atualizada: ${id}`);
-        res.json({ success: true });
+        // ⭐ Falta: taxa da política no financeiro do paciente + aviso por WhatsApp
+        let taxaFalta = null;
+        if (statusAnterior !== undefined && statusAnterior !== validUpdates.status) {
+          const falta = require('../services/taxaFalta');
+          if (validUpdates.status === 'faltou') {
+            const r = await falta.registrarFalta({ db, clinicaId, consultaId: id, canal: 'Agenda' });
+            if (r.aplica) taxaFalta = { valor: r.valor, cobrancaId: r.cobrancaId, avisado: !!r.avisado, rotulo: r.aval && politicaRotulo(r.aval) };
+          } else if (statusAnterior === 'faltou') {
+            await falta.desfazerFalta({ db, consultaId: id });
+            taxaFalta = { desfeita: true };
+          }
+        }
+        res.json(taxaFalta ? { success: true, taxaFalta } : { success: true });
       }
     );
+    if (validUpdates.status === undefined) return gravar(undefined);
+    db.get('SELECT status FROM consultas WHERE id = ?', [id], (e, linha) => gravar(e || !linha ? undefined : linha.status || ''));
   };
 
   if (tentandoAlterarClinico) {

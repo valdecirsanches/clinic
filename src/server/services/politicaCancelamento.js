@@ -17,7 +17,7 @@
 // (parcelas), que a recepção cobra ou cancela (isenta) no financeiro do paciente.
 
 const CHAVE = 'politica_cancelamento';
-const PADRAO = Object.freeze({ ativa: false, tipoPrazo: 'horas', prazoHoras: 24, diasAntes: 1, horarioLimite: '16:00', tipoValor: 'fixo', valor: 0 });
+const PADRAO = Object.freeze({ ativa: false, tipoPrazo: 'horas', prazoHoras: 24, diasAntes: 1, horarioLimite: '16:00', tipoValor: 'fixo', valor: 0, cobrarFalta: true });
 const OFFSET_BRASILIA = '-03:00'; // sem horário de verão desde 2019
 
 const p = (db, metodo, sql, args = []) => new Promise((ok, falha) => {
@@ -41,7 +41,9 @@ function normalizar(bruta) {
     diasAntes: Number.isFinite(dias) && dias >= 0 && dias <= 30 ? dias : PADRAO.diasAntes,
     horarioLimite: hm ? `${hm[1].padStart(2, '0')}:${hm[2]}` : PADRAO.horarioLimite,
     tipoValor,
-    valor: Number.isFinite(valor) && valor > 0 ? Math.min(tipoValor === 'percentual' ? 100 : 100000, Math.round(valor * 100) / 100) : 0
+    valor: Number.isFinite(valor) && valor > 0 ? Math.min(tipoValor === 'percentual' ? 100 : 100000, Math.round(valor * 100) / 100) : 0,
+    // Falta (não comparecimento) cobra a mesma taxa. Ligado por padrão.
+    cobrarFalta: b.cobrarFalta === undefined ? true : Boolean(b.cobrarFalta)
   };
 }
 
@@ -185,6 +187,7 @@ function textoPolitica(pol, consulta) {
 
 /** Texto curto guardado na consulta e mostrado no card ("FORA DO PRAZO …"). */
 function rotuloTaxa(aval) {
+  if (aval.motivo === 'falta') return aval.valorMulta > 0 ? `FALTA - Taxa de falta: ${brl(aval.valorMulta)}` : 'FALTA - Taxa de falta aplicável';
   const prazo = /^\d+h$/.test(aval.rotuloPrazo || '') ? `de ${aval.rotuloPrazo}` : `(${aval.rotuloPrazo})`;
   return aval.valorMulta > 0 ?
   `FORA DO PRAZO ${prazo} - Taxa de cancelamento: ${brl(aval.valorMulta)}` :
@@ -242,7 +245,10 @@ async function registrarMulta(db, consulta, aval, { avisadaEm, canal = 'WhatsApp
     cobrancaId = `parc_multa_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const agoraIso = new Date().toISOString();
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    const obs = `Multa por cancelamento fora do prazo (${aval.rotuloPrazo}) da consulta de ${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}` +
+    const obs = aval.motivo === 'falta' ?
+    `Taxa por falta (não comparecimento) à consulta de ${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}` +
+    `${consulta.profissional ? ` com ${consulta.profissional}` : ''}. Falta registrada via ${canal}. Para isentar, cancele esta cobrança.` :
+    `Multa por cancelamento fora do prazo (${aval.rotuloPrazo}) da consulta de ${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}` +
     `${consulta.profissional ? ` com ${consulta.profissional}` : ''}. Cancelada pelo paciente via ${canal}` +
     `${avisadaEm ? `; aviso da multa enviado e aceito em ${new Date(avisadaEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}. ` +
     'Para isentar, cancele esta cobrança.';
@@ -262,8 +268,24 @@ async function registrarMulta(db, consulta, aval, { avisadaEm, canal = 'WhatsApp
   return { cobrancaId, rotulo: rotuloTaxa(aval) };
 }
 
+/** Avaliação da taxa de FALTA (não comparecimento): mesmo valor da política. */
+function avaliarFalta(pol, consulta) {
+  const aplica = Boolean(pol && pol.ativa && pol.cobrarFalta !== false);
+  const valorMulta = aplica ? valorDaMulta(pol, consulta) : 0;
+  return { aplica: aplica && valorMulta > 0, motivo: 'falta', valorMulta, descricaoMulta: aplica ? descreverMulta(pol, consulta) : '', rotuloPrazo: 'falta', descricaoPrazo: 'por falta' };
+}
+
+/** Mensagem ao paciente avisando a taxa de falta registrada. */
+function mensagemFalta(consulta, aval, nomePaciente) {
+  const nome = String(nomePaciente || '').split(' ')[0];
+  return `⚠️ ${nome ? `${nome}, r` : 'R'}egistramos a sua *falta* à consulta de *${dataBR(consulta.data)} às ${String(consulta.horario).slice(0, 5)}*` +
+  `${consulta.profissional ? ` com ${consulta.profissional}` : ''}.\n\n` +
+  `Conforme a política da clínica, faltas têm *taxa de ${brl(aval.valorMulta)}*, que foi lançada no seu cadastro.\n\n` +
+  'Se você compareceu ou precisa de um novo horário, fale com a clínica.';
+}
+
 module.exports = {
-  CHAVE, PADRAO,
+  CHAVE, PADRAO, avaliarFalta, mensagemFalta,
   lerPolitica, salvarPolitica, normalizar,
   valorDaMulta, descreverMulta, avaliarCancelamento, instanteDaConsulta, descricaoPrazo, rotuloPrazo, limiteSemMulta,
   mensagemAvisoMulta, textoPolitica, rotuloTaxa, registrarMulta, falarTempo, garantirColunas

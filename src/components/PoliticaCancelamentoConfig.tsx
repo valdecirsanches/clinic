@@ -104,6 +104,18 @@ export function PoliticaCancelamentoConfig({ clinicaId, podeEditar, onSucesso: s
         </div>
       </div>
 
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 h-4 w-4" checked={form.cobrarFalta !== false} disabled={!podeEditar}
+        onChange={(e) => setForm({ ...form, cobrarFalta: e.target.checked })} data-testid="politica-cobrar-falta" />
+        <span className="text-sm text-gray-700">
+          <span className="font-medium text-gray-800">Cobrar a mesma taxa quando o paciente faltar</span>
+          <span className="block text-xs text-gray-500">
+            Ao marcar a consulta como <strong>Faltou</strong> (ou quando o paciente pede para cancelar pelo WhatsApp depois do horário), a taxa é lançada no financeiro dele
+            e ele recebe um aviso pelo WhatsApp. Se a falta for desmarcada, a cobrança pendente é cancelada.
+          </span>
+        </span>
+      </label>
+
       <div className="rounded-lg border border-teal-100 bg-teal-50/60 p-3 text-sm text-gray-700">
         <p><strong>Como o paciente vê:</strong> {previa}</p>
         <p className="mt-1 text-xs text-gray-500">

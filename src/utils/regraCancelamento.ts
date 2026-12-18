@@ -9,10 +9,12 @@ export interface PoliticaCancelamento {
   horarioLimite?: string;
   tipoValor: 'fixo' | 'percentual';
   valor: number;
+  /** Falta (não comparecimento) cobra a mesma taxa. Padrão: sim. */
+  cobrarFalta?: boolean;
   configurada?: boolean;
 }
 
-export const POLITICA_PADRAO: PoliticaCancelamento = { ativa: false, tipoPrazo: 'horas', prazoHoras: 24, diasAntes: 1, horarioLimite: '16:00', tipoValor: 'fixo', valor: 0 };
+export const POLITICA_PADRAO: PoliticaCancelamento = { ativa: false, tipoPrazo: 'horas', prazoHoras: 24, diasAntes: 1, horarioLimite: '16:00', tipoValor: 'fixo', valor: 0, cobrarFalta: true };
 
 export const formatarBRL = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 

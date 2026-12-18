@@ -82,6 +82,11 @@ function mensagemJaPassou(consulta, nome) {
   return `⏰ ${primeiro ? `${primeiro}, o` : 'O'} horário da sua consulta de *${d}/${m}/${a} às ${String(consulta.horario || '').slice(0, 5)}* já passou, então ela não pode mais ser cancelada por aqui.\n\nSe precisar de um novo horário, fale com a clínica que a gente remarca para você. 😉`;
 }
 
+const STATUS_ATENDIDA = ['realizada', 'finalizada', 'atendida', 'em_atendimento', 'compareceu', 'concluida', 'concluída'];
+function compareceu(c) {
+  return Boolean(c.horaChegada || c.statusAtendimento) || STATUS_ATENDIDA.includes(String(c.status || '').toLowerCase());
+}
+
 function consultaJaPassou(consulta, agora = Date.now()) {
   const inicio = politica.instanteDaConsulta(consulta);
   return inicio != null && !Number.isNaN(Number(inicio)) && Number(inicio) <= agora;
@@ -94,7 +99,18 @@ async function antesDeCancelarSemPrazo({ db, consulta, nome, aceita = null, envi
     // Horário já passou: não há o que cancelar — avisa e encerra o diálogo.
     if (consultaJaPassou(completa)) {
       if (completa.multaPendenteDesde) await limparPendente(db, consulta.id).catch(() => {});
-      if (enviar) await enviar(mensagemJaPassou(completa, nome || completa.pacienteNome));
+      const nomeP = nome || completa.pacienteNome;
+      let msg = mensagemJaPassou(completa, nomeP);
+      // Não compareceu (sem chegada/atendimento registrado): é FALTA — marca e
+      // lança a taxa da política, avisando o paciente na mesma resposta.
+      if (!compareceu(completa)) {
+        if (completa.status !== 'faltou') {
+          await q(db, 'run', "UPDATE consultas SET status = 'faltou' WHERE id = ?", [consulta.id]).catch(() => {});
+        }
+        const r = await require('./taxaFalta').registrarFalta({ db, consultaId: consulta.id, canal: 'WhatsApp', avisar: false });
+        if (r.aplica) msg = politica.mensagemFalta(completa, { valorMulta: r.valor || (r.aval && r.aval.valorMulta) }, nomeP);
+      }
+      if (enviar) await enviar(msg);
       if (encerrar) await Promise.resolve(encerrar()).catch(() => {});
       console.log(`⏰ [multa-whatsapp] Pedido de cancelamento da consulta ${consulta.id} (${completa.data} ${completa.horario}) recusado: o horário já passou`);
       return { parar: true, aval: null, jaPassou: true };

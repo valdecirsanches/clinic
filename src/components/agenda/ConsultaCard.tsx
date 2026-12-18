@@ -745,7 +745,8 @@ export function ConsultaCard({
             const responsavelCancel =
             consulta.canceladoPor || (
             canalCancel === 'WhatsApp' ? 'Paciente' : '');
-            if (!consulta.observacoes && !temBlocoCancel) return null;
+            const taxaFalta = consulta.status === 'faltou' && !!consulta.taxaCancelamento;
+            if (!consulta.observacoes && !temBlocoCancel && !taxaFalta) return null;
             return (
               <div className="flex items-center gap-2 mt-0.5 flex-wrap text-xs">
                 {consulta.observacoes &&
@@ -782,9 +783,9 @@ export function ConsultaCard({
                   }
                   </span>
                 }
-                {isCancelada && consulta.taxaCancelamento &&
+                {(isCancelada || taxaFalta) && consulta.taxaCancelamento &&
                 <span
-                  className={`rounded px-1.5 py-0.5 border whitespace-nowrap ${/FORA DO PRAZO|Taxa/i.test(consulta.taxaCancelamento) ? 'text-amber-800 bg-amber-50 border-amber-300' : 'text-green-700 bg-green-50 border-green-200'}`}
+                  className={`rounded px-1.5 py-0.5 border whitespace-nowrap ${/FORA DO PRAZO|FALTA|Taxa/i.test(consulta.taxaCancelamento) ? 'text-amber-800 bg-amber-50 border-amber-300' : 'text-green-700 bg-green-50 border-green-200'}`}
                   title={consulta.taxaCancelamento}>
                   
                     💰 {consulta.taxaCancelamento}

@@ -3587,6 +3587,7 @@ export function PacienteForm({
                           {/* Linha extra: chegada, observações, motivo cancelamento */}
                           {(jaChegou ||
                     consulta.observacoes ||
+                    (consulta as any).taxaCancelamento ||
                     isCancelada && consulta.motivoCancelamento) &&
                     <div className="flex items-center gap-2 mt-1 flex-wrap text-xs">
                               {jaChegou &&
@@ -3596,6 +3597,14 @@ export function PacienteForm({
                                   {formatarHoraChegadaCard(
                           (consulta as any).horaChegada
                         )}
+                                </span>
+                      }
+                              {(consulta as any).taxaCancelamento &&
+                      <span
+                        className="text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 border border-amber-300 whitespace-nowrap"
+                        title={`${(consulta as any).taxaCancelamento} — cobrança lançada no Financeiro do paciente`}>
+                        
+                                  💰 {(consulta as any).taxaCancelamento}
                                 </span>
                       }
                               {consulta.observacoes &&

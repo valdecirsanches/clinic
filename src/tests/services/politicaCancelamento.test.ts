@@ -166,3 +166,28 @@ describe('consulta cujo horário já passou', () => {
     expect(encerrou).toBe(true);
   });
 });
+
+describe('taxa por falta (não comparecimento)', () => {
+  const pol10 = pol.normalizar({ ativa: true, tipoPrazo: 'horario', diasAntes: 1, horarioLimite: '16:30', tipoValor: 'fixo', valor: 50 });
+  const consulta = { id: 'c1', data: '2026-12-18', horario: '09:00', profissional: 'AMANDA', pacienteNome: 'VALDECIR SANCHES' };
+  it('cobrar falta vem ligado por padrão e pode ser desligado', () => {
+    expect(pol10.cobrarFalta).toBe(true);
+    expect(pol.normalizar({ ativa: true, valor: 50, cobrarFalta: false }).cobrarFalta).toBe(false);
+  });
+  it('avalia a falta com o mesmo valor da política', () => {
+    const a = pol.avaliarFalta(pol10, consulta);
+    expect(a.aplica).toBe(true);
+    expect(a.valorMulta).toBe(50);
+    expect(pol.rotuloTaxa(a)).toBe('FALTA - Taxa de falta: R$\u00a050,00');
+    expect(pol.avaliarFalta({ ...pol10, cobrarFalta: false }, consulta).aplica).toBe(false);
+    expect(pol.avaliarFalta({ ...pol10, ativa: false }, consulta).aplica).toBe(false);
+  });
+  it('mensagem ao paciente informa a falta e a taxa, sem oferecer cancelar', () => {
+    const m = pol.mensagemFalta(consulta, { valorMulta: 50 }, 'VALDECIR SANCHES');
+    expect(m).toContain('VALDECIR');
+    expect(m).toContain('*falta*');
+    expect(m).toContain('18/12/2026 às 09:00');
+    expect(m).toContain('R$\u00a050,00');
+    expect(m).not.toMatch(/SIM|NÃO/);
+  });
+});

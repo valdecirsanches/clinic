@@ -2,6 +2,17 @@
   "_leia": "FONTE ÚNICA da versão do sistema. A cada entrega, acrescente uma versão NO TOPO, com o que mudou escrito para o usuário da clínica. O número exibido (config/version.ts), o aviso de versão nova e a janela 'O que mudou' saem daqui.",
   "versoes": [
     {
+      "versao": "2.11.0",
+      "data": "2026-12-18",
+      "itens": [
+        "Taxa por falta: quando a consulta é marcada como Faltou na agenda, a taxa da política de cancelamento é lançada como cobrança pendente no Financeiro do paciente, e ele recebe um aviso pelo WhatsApp com o valor. O aviso fica no histórico de conversas.",
+        "No WhatsApp, se o paciente pede para cancelar depois do horário e não houve chegada nem atendimento registrados, o robô marca a falta, lança a taxa e informa o valor na resposta.",
+        "O card da agenda e o Histórico de Consultas do cadastro do paciente mostram \"💰 FALTA - Taxa de falta: R$ …\". A cobrança traz a descrição da consulta e o canal (Agenda ou WhatsApp).",
+        "Se a falta for desmarcada (marcada por engano), a cobrança ainda pendente é cancelada automaticamente. Cobranças já pagas não são alteradas.",
+        "Nova opção em Configurações › Política de cancelamento: \"Cobrar a mesma taxa quando o paciente faltar\" (ligada por padrão)."
+      ]
+    },
+    {
       "versao": "2.10.5",
       "data": "2026-12-18",
       "itens": [
